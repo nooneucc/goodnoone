@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>GitHub Text Editor</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#26334d;--muted:#9aa9c2;--accent:#8b9cff;--green:#63d6a1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1a2850 0,transparent 35%),var(--bg);color:#eef3ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:850px;margin:0 auto;padding:28px 16px 60px}.top{display:flex;align-items:center;gap:12px;margin-bottom:22px}.logo{width:44px;height:44px;border-radius:14px;background:#202d4b;display:grid;place-items:center;font-size:22px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(25px,5vw,36px);margin:3px 0}p{color:var(--muted);line-height:1.6}.panel{background:rgba(18,26,45,.94);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 14px 40px #0002}label{display:block;color:#cbd6eb;font-size:13px;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;background:#0a1120;border:1px solid #30405e;border-radius:10px;padding:12px;color:#f5f7ff;font:inherit;outline:none}input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8b9cff22}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}textarea{min-height:300px;resize:vertical;line-height:1.55;font:14px ui-monospace,SFMono-Regular,Consolas,monospace}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:13px}button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;font-size:14px;cursor:pointer;background:#8294ff;color:#0b1020}button.secondary{background:#263550;color:#e8efff}button:disabled{opacity:.55;cursor:wait}.status{margin-top:12px;padding:11px 13px;border-radius:10px;background:#0a1120;color:var(--muted);font-size:13px;white-space:pre-wrap}.status.ok{color:var(--green)}.status.err{color:#ff9b9b}.hint{font-size:12px;color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 9px;color:#b9c8e5;font-size:11px;margin-top:7px}@media(max-width:580px){.grid{grid-template-columns:1fr}.panel{padding:14px}main{padding-top:20px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="logo">⌘</div><div><div class="eyebrow">GOODNOONE • TOOL</div><h1>GitHub Text Editor</h1></div></header>
+<p>Edit file teks di repositori GitHub langsung dari browser HP. Muat file, ubah isinya, lalu simpan sebagai commit ke GitHub. Tidak membutuhkan VPS.</p>
+<section class="panel">
+<div class="eyebrow">01 / KONEKSI</div>
+<label for="token">GitHub Personal Access Token</label>
+<input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+<p class="hint">Buat Fine-grained token dengan akses ke repo ini dan izin <b>Contents: Read and write</b>. Token hanya disimpan sementara di memori halaman ini, tidak dikirim ke server lain dan tidak disimpan di browser.</p>
+<div class="grid">
+<div><label for="owner">Pemilik (owner)</label><input id="owner" value="nooneucc"></div>
+<div><label for="repo">Nama repositori</label><input id="repo" value="goodnoone"></div>
+<div><label for="branch">Branch</label><input id="branch" value="main"></div>
+<div><label for="path">Path file</label><input id="path" value="catatan.txt"></div>
+</div>
+<div class="actions"><button id="load">Muat file</button><button class="secondary" id="clear">Bersihkan token</button></div>
+<div id="status" class="status">Belum terhubung. Isi token, lalu tekan “Muat file”.</div>
+</section>
+<section class="panel">
+<div class="eyebrow">02 / EDITOR</div>
+<label for="content">Isi file</label>
+<textarea id="content" spellcheck="false" placeholder="Isi file akan muncul di sini. Kamu juga bisa mengetik untuk membuat file baru."></textarea>
+<div class="actions"><button id="save">Simpan ke GitHub</button><button class="secondary" id="reset">Kosongkan editor</button></div>
+<p class="hint">Menyimpan akan membuat commit langsung pada branch yang dipilih. Jika file belum ada, aplikasi akan membuatnya.</p>
+</section>
+<span class="tag">Browser-only • GitHub Contents API</span>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let fileSha=null,loadedPath="",loadedBranch="";
+function status(msg,type=""){const el=$("status");el.textContent=msg;el.className="status "+type}
+function details(){return {owner:$("owner").value.trim(),repo:$("repo").value.trim(),branch:$("branch").value.trim(),path:$("path").value.trim().replace(/^\/+/, "")}}
+function headers(){const token=$("token").value.trim();if(!token)throw Error("Masukkan GitHub token terlebih dahulu.");return {"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}}
+function apiUrl(d){return "https://api.github.com/repos/"+encodeURIComponent(d.owner)+"/"+encodeURIComponent(d.repo)+"/contents/"+d.path.split("/").map(encodeURIComponent).join("/")}
+function decodeBase64Utf8(b64){const binary=atob(b64.replace(/\n/g,""));const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}
+function encodeBase64Utf8(str){const bytes=new TextEncoder().encode(str);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)}
+async function loadFile(){const d=details();if(!d.owner||!d.repo||!d.branch||!d.path)return status("Lengkapi owner, repo, branch, dan path.","err");$("load").disabled=true;try{const r=await fetch(apiUrl(d)+"?ref="+encodeURIComponent(d.branch),{headers:headers()});if(r.status===404){fileSha=null;$("content").value="";loadedPath=d.path;loadedBranch=d.branch;return status("File belum ditemukan. Tulis isi file di editor, lalu tekan Simpan untuk membuatnya.","ok")}const data=await r.json();if(!r.ok)throw Error(data.message||"Gagal membaca file.");if(Array.isArray(data)||data.type!=="file")throw Error("Path tersebut bukan file biasa.");$("content").value=decodeBase64Utf8(data.content);fileSha=data.sha;loadedPath=d.path;loadedBranch=d.branch;status("File berhasil dimuat: "+d.path+"\nUkuran: "+new TextEncoder().encode($("content").value).length+" byte","ok")}catch(e){status(e.message,"err")}finally{$("load").disabled=false}}
+async function saveFile(){const d=details();if(!d.owner||!d.repo||!d.branch||!d.path)return status("Lengkapi owner, repo, branch, dan path.","err");if(loadedPath!==d.path||loadedBranch!==d.branch){return status("Muat file untuk path dan branch ini terlebih dahulu agar versi terbaru tidak tertimpa.","err")}if(!confirm("Simpan perubahan ke "+d.owner+"/"+d.repo+"/"+d.path+" pada branch "+d.branch+"? Ini akan membuat commit."))return;$("save").disabled=true;try{const body={message:"Update "+d.path+" via GOODNOONE Text Editor",content:encodeBase64Utf8($("content").value),branch:d.branch};if(fileSha)body.sha=fileSha;const r=await fetch(apiUrl(d),{method:"PUT",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.message||"Gagal menyimpan file.");fileSha=data.content?.sha||null;status("Berhasil disimpan sebagai commit!\n"+(data.commit?.html_url||"GitHub menerima perubahan."),"ok")}catch(e){status(e.message,"err")}finally{$("save").disabled=false}}
+$("load").addEventListener("click",loadFile);$("save").addEventListener("click",saveFile);$("clear").addEventListener("click",()=>{$("token").value="";status("Token dihapus dari halaman.")});$("reset").addEventListener("click",()=>{$("content").value=""});
+</script>
+</body>
+</html>
