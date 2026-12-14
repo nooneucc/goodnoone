@@ -76,6 +76,8 @@ MVP menggunakan satu owner per workspace dan belum mengaktifkan UI kolaborasi. S
 - FR-041: endpoint publik hanya menerima data RSVP yang diizinkan.
 - FR-042: RSVP divalidasi, dibatasi lajunya, dan dilindungi dari duplikasi sesuai mode undangan.
 - FR-044: setiap undangan memilih satu mode RSVP: public, guest_list, atau access_code; mode guest_list memverifikasi tamu/token dan access_code memverifikasi kode akses.
+- FR-045: satu undangan memiliki satu acara utama dengan beberapa sesi/jadwal opsional.
+- FR-046: owner dapat meminta penghapusan undangan/workspace; resource masuk soft-delete dan purge data operasional maksimal 30 hari.
 - FR-043: pemilik dapat melihat rekap RSVP; visitor tidak dapat membaca daftar tamu atau RSVP orang lain.
 
 ### Media
@@ -135,7 +137,10 @@ Tidak termasuk pada MVP awal: editor freeform seperti Canva, marketplace templat
 - Isolasi data antar workspace terbukti melalui tes.
 - Draft tidak dapat diakses melalui URL publik.
 - Template update tidak mengubah snapshot undangan lama.
-- Slug tidak dapat bentrok.
+- Slug aktif dan alias lama tidak dapat bentrok; perubahan slug mempertahankan redirect lama.
+- Mode RSVP public, guest_list, dan access_code masing-masing memvalidasi akses dengan benar.
+- Satu undangan dapat menyimpan beberapa sesi tanpa membuat acara utama kedua.
+- Resource yang dihapus tidak dapat diakses dan dipurge dari data operasional maksimal 30 hari.
 - RSVP tidak dapat membaca atau mengubah data RSVP lain tanpa otorisasi.
 - Permintaan berulang tidak menggandakan operasi kritis.
 - Migration dapat dijalankan dari database kosong.
