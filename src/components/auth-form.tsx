@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Props = { mode: "login" | "register" };
@@ -14,7 +15,10 @@ function slugify(value: string) {
 
 export function AuthForm({ mode }: Props) {
   const isRegister = mode === "register";
-  const [notice, setNotice] = useState("");
+  const router = useRouter();
+  const search = useSyncExternalStore((callback) => { window.addEventListener("popstate", callback); return () => window.removeEventListener("popstate", callback); }, () => window.location.search, () => "");
+  const errorCode = new URLSearchParams(search).get("error");
+  const notice = errorCode === "confirmation" ? "Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau daftar ulang." : errorCode === "workspace" ? "Akun berhasil dikonfirmasi, tetapi workspace belum siap. Masuk untuk mencoba menyiapkannya kembali." : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -62,7 +66,7 @@ export function AuthForm({ mode }: Props) {
           const { error: profileError } = await supabase.from("profiles")
             .update({ display_name: fullName.trim() }).eq("id", data.user.id);
           if (profileError) throw new Error("Workspace berhasil dibuat, tetapi profil belum lengkap. Anda tetap dapat masuk.");
-          window.location.assign(`${basePath}/app/`);
+          router.push("/app/");
           return;
         }
         setMessage("Akun berhasil didaftarkan. Periksa email untuk mengonfirmasi akun sebelum masuk.");
@@ -76,7 +80,7 @@ export function AuthForm({ mode }: Props) {
           p_name: "Workspace", p_slug: `workspace-${data.user.id.slice(0, 8)}`,
         });
         if (bootstrapError) throw new Error("Login berhasil, tetapi workspace belum siap. Coba masuk kembali.");
-        window.location.assign(`${basePath}/app/`);
+        router.push("/app/");
         return;
       }
     } catch (cause) {
