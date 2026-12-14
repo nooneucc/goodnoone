@@ -1,0 +1,25 @@
+name: Generate Supabase migration filename
+
+on:
+  push:
+    branches:
+      - architecture/github-pages-migration
+    paths:
+      - .github/workflows/generate-migration-filename.yml
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate migration using Supabase CLI
+        run: |
+          npx --yes supabase@latest migration new public_invitation_rsvp
+          echo "GENERATED_MIGRATION:"
+          find supabase/migrations -maxdepth 1 -type f -name '*_public_invitation_rsvp.sql' -print
