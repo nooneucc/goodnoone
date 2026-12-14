@@ -50,7 +50,7 @@ alter table public.workspaces
   add constraint workspaces_owner_must_be_member_fk
   foreign key (id, owner_user_id)
   references public.workspace_members (workspace_id, user_id)
-  on delete restrict deferrable initially deferred;
+  on delete no action deferrable initially deferred;
 
 alter table public.profiles enable row level security;
 alter table public.workspaces enable row level security;
