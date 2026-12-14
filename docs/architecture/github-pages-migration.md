@@ -1,6 +1,6 @@
 # GitHub Pages migration assessment
 
-Status: Phase A audit expanded; runtime migration has not started. Work remains isolated on `architecture/github-pages-migration`.
+Status: Phase A complete; browser-auth and static-route migration implemented; GitHub Pages static build verified. Public publication/RSVP and final production cutover remain open. Work remains isolated on `architecture/github-pages-migration`.
 
 ## Decision
 
@@ -9,20 +9,18 @@ Use GitHub Pages for the static frontend, GitHub Actions for build/test/deploy, 
 ## Hosting status
 
 - Repository metadata now reports `has_pages: true`; GitHub Pages has been enabled at repository level.
-- This does not prove a working site deployment. No Pages deployment workflow exists in `.github/workflows` yet, and the current app is not statically exportable.
-- Keep the Pages publishing source/workflow untouched until a static artifact can be built and validated. Do not update Supabase Auth Site URL/redirect URLs until the actual Pages URL and route behavior are confirmed.
+- `.github/workflows/deploy-pages.yml` now builds the static export and uploads the `out/` artifact. Its deploy job is intentionally gated to `main`; migration-branch runs validate and build only.
+- The GitHub Pages system workflow reported a successful deployment for the migration branch. Public URL reachability still needs a browser smoke test.
+- The static project path is configured as `/goodnoone`. Do not change Supabase Auth Site URL/redirect allowlist until the published URL is independently confirmed.
 
 ## Verified current-state constraints
 
 The current foundation branch is a Next.js 16.5.1 App Router application with server-dependent patterns:
 
-- `src/lib/supabase/server.ts` uses `next/headers` cookies and `@supabase/ssr` server client.
-- `proxy.ts` refreshes Supabase sessions through a Next.js request proxy.
-- `src/app/auth/actions.ts` uses Server Actions, `next/headers`, server redirects, and server-side workspace bootstrap.
-- `src/app/auth/callback/route.ts` exchanges the PKCE code and bootstraps a workspace in a Route Handler.
-- API Route Handlers exist for workspace invitation listing/creation and invitation content version writes.
-- Workspace and invitation detail pages are Server Components that read the authenticated user and database directly.
-- `next.config.ts` does not enable static export.
+- Server-only files `src/lib/supabase/server.ts`, `proxy.ts`, `src/app/auth/actions.ts`, `src/app/auth/callback/route.ts`, and the two API Route Handlers have been removed from this migration branch.
+- Auth routes now use browser Supabase Auth and a static PKCE callback page.
+- Workspace, draft creation, invitation detail and version history now load through the browser client and RLS/RPC. Invitation detail uses a static query route (`/app/invitations/?id=...`) because GitHub Pages cannot generate arbitrary dynamic IDs.
+- `next.config.ts` now uses `output: "export"`, `trailingSlash: true`, `basePath=/goodnoone`, and unoptimized static images.
 - `package.json` build script is `npm run lint && next build`.
 - Root repository listing did not show a committed npm lockfile. Current CI uses `npm install --no-package-lock`, which is not a reproducible dependency installation contract for deployment.
 
@@ -48,10 +46,11 @@ These are not compatible with simply switching on `output: "export"`. GitHub Pag
 ## CI and repository findings
 
 - Existing workflows: `.github/workflows/app-checks.yml` and `.github/workflows/identity-workspace-db-tests.yml`.
-- `app-checks.yml` runs on pull requests targeting `main` and `foundation/nextjs-app-scaffold`, but its push branch list does not include `architecture/github-pages-migration`.
-- Existing app checks run lint, typecheck, and a Next.js production build with placeholder public Supabase values. This is not yet a static-export verification.
-- Current app checks use `npm install --no-audit --no-fund --no-package-lock`; pinning via a committed lockfile should be addressed before adding a Pages deployment workflow.
-- No `supabase/functions` directory was present in the audited branch. Existing application behavior currently relies on database RPCs and Next.js server routes.
+- Existing app checks run lint, typecheck, and production build. The latest verified run on this branch passed lint, typecheck, and static build.
+- The Pages workflow also passed static build and artifact upload. Its deploy job remains gated to `main`.
+- The SQL migration/RLS CI suite passed on the latest migration-branch commit.
+- A Supabase Edge Function `save-invitation-content` has been added and deployed with JWT verification enabled. It performs template JSON Schema validation before calling the transactional version RPC.
+- The repository still has no committed npm lockfile; CI currently uses `npm install --no-package-lock`. This is a reproducibility debt to close before final release.
 
 ## Target architecture
 
@@ -81,3 +80,36 @@ These are not compatible with simply switching on `output: "export"`. GitHub Pag
 - Do not deploy until signup, email confirmation, login/logout, workspace bootstrap, invitation creation, version save, public publication, and RSVP flows pass tests.
 - GitHub Pages is suitable for a static frontend, not as a replacement for a backend runtime.
 - Preserve the existing foundation branch and PR history; perform this work on `architecture/github-pages-migration` and review it before merging.
+
+## Latest implementation status — 2026-12-14
+
+### Implemented on `architecture/github-pages-migration`
+
+- Browser signup/login/logout through the existing Supabase publishable client.
+- Static PKCE callback page exchanges the one-time code, then calls the authenticated `bootstrap_default_workspace` RPC.
+- Workspace dashboard and draft-creation page now query Supabase from the browser under existing RLS policies.
+- Invitation detail/history uses a query-based static route. Content writes call the deployed `save-invitation-content` Edge Function with JWT verification; the function validates the selected template JSON Schema and calls `save_invitation_version`.
+- Server Actions, Next.js API routes, server Supabase client, and session proxy were removed from the static application path.
+- Next static export and the GitHub Actions Pages build/upload workflow are configured.
+- Public Supabase publishable key is used in the public build; no service-role key is included in the browser bundle.
+
+### Verified
+
+- Latest application validation: lint, TypeScript typecheck, and static production build passed.
+- Latest SQL migration/RLS test workflow passed.
+- GitHub Pages build and artifact upload passed.
+- The GitHub Pages system workflow reported success for the migration branch. The live URL still requires a real browser smoke test and Supabase Auth redirect configuration.
+
+### Remaining blockers before calling the migration complete
+
+1. Add and test publication/unpublication RPCs; the current database foundation contains slug management and publication tables but no complete publish lifecycle operation.
+2. Add a safe anonymous read projection for published invitations. Do not expose base invitation/version tables broadly.
+3. Implement public invitation renderer and RSVP submission, including duplicate-response handling and abuse controls.
+4. Add browser-level end-to-end tests for signup, confirmation, login/logout, workspace bootstrap, draft creation, version save, publish/unpublish and RSVP.
+5. Confirm the actual Pages URL, then update Supabase Auth Site URL and allowed redirects from the old Vercel URL.
+6. Verify the live Pages site, then merge the migration PR into the foundation branch. The existing foundation-to-main PR remains a separate release gate.
+7. Commit a reproducible npm lockfile before production release.
+
+### Security note
+
+The invitation version schema check must remain inside the deployed Edge Function; the browser-side AJV check is only for immediate user feedback. Do not replace the Edge Function call with a direct browser RPC call. The function currently allows the default GitHub Pages origin and localhost; update the allowlist when a custom domain is selected.
