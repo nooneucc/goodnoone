@@ -90,3 +90,13 @@ a { color: inherit; }
   .section-heading .primary-link { width: 100%; justify-content: space-between; }
   .form-grid { grid-template-columns: 1fr; gap: 0; }
 }
+
+.invitation-form textarea { width: 100%; min-height: 86px; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--foreground); font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
+.invitation-form textarea:focus { outline: 2px solid #7b938b; outline-offset: 1px; }
+.editor-panel { max-width: 720px; margin-top: 28px; }
+.editor-heading { margin: 0 0 18px; align-items: center; }
+.editor-heading .eyebrow { margin-bottom: 10px; }
+.invitation-overview { margin-bottom: 28px; }
+.version-history { margin-top: 40px; }
+.version-row { cursor: default; }
+.version-row small { line-height: 1.5; }
