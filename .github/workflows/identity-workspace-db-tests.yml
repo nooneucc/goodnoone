@@ -1,0 +1,95 @@
+name: Identity and Workspace SQL Tests
+
+on:
+  push:
+    branches:
+      - foundation/identity-workspace-migration
+      - foundation/event-catalog-templates
+      - foundation/invitations-publication
+      - feature/invitation-draft-api
+      - feature/starter-template-catalog
+      - feature/invitation-content-editor
+      - chore/security-index-hardening
+  pull_request:
+    branches:
+      - main
+      - foundation/nextjs-app-scaffold
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-migration-and-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goodnoone_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d goodnoone_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: goodnoone_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Prepare isolated Auth compatibility layer
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
+
+      - name: Apply migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214085726_identity_workspace_foundation.sql
+
+      - name: Test bootstrap, ownership constraints, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/identity_workspace.test.sql
+
+      - name: Apply event catalog and template schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214091152_event_catalog_templates.sql
+
+      - name: Test event catalog, template publication, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/event_catalog_templates.test.sql
+
+      - name: Apply invitation and publication schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214092500_invitations_publication.sql
+
+      - name: Test invitation versions, publication, slug registry, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitations_publication.test.sql
+
+      - name: Apply atomic invitation draft RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_invitation_draft_rpc.sql
+
+      - name: Apply starter template catalog
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214101500_starter_template_catalog.sql
+
+      - name: Apply invitation content versioning
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214105000_invitation_versioning.sql
+
+      - name: Test atomic invitation draft creation and permissions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_draft_rpc.test.sql
+
+      - name: Test invitation content versioning and optimistic concurrency
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_versioning.test.sql
+
+      - name: Test starter template catalog and publication state
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/starter_template_catalog.test.sql
+
+      - name: Apply security and FK index hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214110000_security_fk_index_hardening.sql
+
+      - name: Test security and FK index hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/security_fk_index_hardening.test.sql

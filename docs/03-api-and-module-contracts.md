@@ -79,6 +79,8 @@ Jangan mengungkap apakah resource privat milik user lain ada atau tidak; 404 dap
 
 Registrasi/login/reset password ditangani Supabase Auth flow. Server-side bootstrap profile/workspace harus idempotent dan tidak bergantung pada callback browser saja.
 
+Daftar anggota workspace tidak dibaca langsung dari tabel membership pada migration awal. Endpoint member directory wajib melakukan pemeriksaan session dan authorization di server; jalur pembacaan anggota untuk owner/admin akan ditambahkan melalui RPC/server query yang ditinjau terpisah.
+
 ### Katalog
 
 | Method | Path | Auth | Tujuan |

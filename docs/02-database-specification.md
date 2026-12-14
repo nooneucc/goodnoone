@@ -1,6 +1,6 @@
 # GOODNOONE — Spesifikasi Database
 
-- Status: Draft baseline; wajib ditinjau sebelum migration SQL dibuat
+- Status: Baseline bertahap; migration 001 identity/workspace dan migration 002 event catalog/templates telah diterapkan ke Supabase. Domain invitation dan seterusnya masih menunggu implementasi.
 - Database: Supabase PostgreSQL
 - Schema aplikasi: public (dengan RLS)
 - Prinsip: workspace ownership, versioned templates, publication snapshot, provider-agnostic billing
@@ -23,34 +23,34 @@
 
 | Tabel | Kolom penting | Aturan |
 |---|---|---|
-| profiles | id PK/FK auth.users, display_name, avatar_path, created_at, updated_at | Satu profile per auth user |
-| workspaces | id, name, slug, created_by, deleted_at, purge_after, created_at, updated_at | slug unik; created_by FK profiles; soft-delete fields untuk penghapusan terjadwal |
-| workspace_members | id, workspace_id, user_id, role, created_at | UNIQUE(workspace_id,user_id); role owner/admin/editor/viewer; partial UNIQUE(workspace_id) untuk role owner agar satu owner aktif |
-| workspace_invitations | id, workspace_id, email, role, token_hash, expires_at, accepted_at, created_by | Token hanya hash; email/role tervalidasi |
+| profiles | id PK/FK auth.users, display_name, avatar_path, created_at, updated_at | Satu profile per auth user; bootstrap idempotent |
+| workspaces | id, name, slug, owner_user_id, is_default, deleted_at, purge_after, created_at, updated_at | slug unik; owner_user_id FK auth.users; soft-delete; satu default workspace per owner |
+| workspace_members | workspace_id, user_id, role, created_at | PK(workspace_id,user_id); role admin/editor/viewer; owner ditentukan oleh workspaces.owner_user_id, bukan role duplikat; bootstrap memberi owner role editor |
+| workspace_invitations | id, workspace_id, email, role, token_hash, expires_at, accepted_at, created_by | Token hanya hash; role admin/editor/viewer; owner berpindah melalui transfer ownership |
 
-Aturan owner: satu workspace harus memiliki setidaknya satu owner. Perubahan owner harus dilakukan melalui use case khusus agar workspace tidak kehilangan owner.
+Aturan owner: workspaces.owner_user_id adalah sumber kebenaran. FK komposit DEFERRABLE dari (workspaces.id, owner_user_id) ke (workspace_members.workspace_id, user_id) memastikan owner selalu menjadi anggota dan tidak dapat dihapus sebelum transfer. Karena hanya ada satu owner_user_id per workspace, tepat satu owner dijamin tanpa partial unique index pada role. Transfer dilakukan dalam satu transaksi ke anggota yang sudah ada; owner lama tetap menjadi anggota sampai peran/keanggotaannya diubah.
 
 ### kategori dan template
 
 | Tabel | Kolom penting | Aturan |
 |---|---|---|
-| event_types | id, code, name, description, is_active, sort_order | code unik; contoh wedding, birthday, graduation, corporate, other |
-| templates | id, event_type_id, code, name, description, status, thumbnail_asset_id, created_by | code unik; status draft/active/archived |
-| template_versions | id, template_id, version, schema_json, default_data_json, theme_json, validation_json, created_at, created_by | UNIQUE(template_id,version); immutable setelah publish |
+| event_types | id, code, name, description, is_active, sort_order | code unik; kategori aktif dapat dibaca user terautentikasi; katalog dikelola server-side |
+| templates | id, event_type_id, code, name, description, status, current_version_id, created_by | code unik; status draft/active/archived; template active wajib menunjuk versi terbit |
+| template_versions | id, template_id, version, schema_json, default_data_json, theme_json, validation_json, published_at, created_at, created_by | UNIQUE(template_id,version); JSON harus object; versi terbit immutable |
 
-Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, required, opsi, dan aturan upload. Template version aktif tidak diedit in-place; perubahan membuat versi baru.
+Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, required, opsi, dan aturan upload. `templates.current_version_id` memakai FK komposit ke versi milik template yang sama. Template berstatus active wajib menunjuk versi yang memiliki `published_at`. Versi yang telah diterbitkan tidak dapat diubah atau dihapus; perubahan membuat versi baru. Thumbnail ditambahkan setelah migration media/storage tersedia.
 
 ### undangan dan publikasi
 
 | Tabel | Kolom penting | Aturan |
 |---|---|---|
-| invitations | id, workspace_id, event_type_id, template_version_id, title, slug, publication_status, event_status, event_starts_at, event_ends_at, timezone, created_by, deleted_at, purge_after, created_at, updated_at, archived_at | slug unique; FK workspace; status domain terpisah; soft-delete fields |
-| invitation_versions | id, invitation_id, version, content_json, change_summary, created_by, created_at | UNIQUE(invitation_id,version); snapshot immutable |
-| invitation_publications | id, invitation_id, invitation_version_id, slug, published_at, unpublished_at, published_by, is_current | publikasi menunjuk versi spesifik; slug aktif unik |
-| invitation_slug_aliases | id, invitation_id, old_slug, new_slug, created_at, created_by | UNIQUE(old_slug); alias mengarah ke slug terbaru dan tidak boleh direbut undangan lain |
-| invitation_settings | invitation_id PK, rsvp_enabled, rsvp_mode, rsvp_access_code_hash nullable, public_fields_json, settings_json, updated_at | rsvp_mode: public/guest_list/access_code; access code hanya hash; pengaturan tervalidasi server-side |
+| invitations | id, workspace_id, event_type_id, template_id, template_version_id, current_version_id, title, publication_status, event_status, event_starts_at, event_ends_at, timezone, created_by, deleted_at, purge_after, created_at, updated_at, archived_at | template dan event type harus cocok; current_version_id menunjuk snapshot milik undangan; slug diatur slug_registry |
+| invitation_versions | id, invitation_id, version, content_json, change_summary, created_by, created_at | UNIQUE(invitation_id,version); semua snapshot immutable; setiap save membuat versi baru |
+| invitation_publications | id, invitation_id, invitation_version_id, published_at, unpublished_at, published_by, is_current | publikasi menunjuk snapshot spesifik; satu current publication per undangan; riwayat tidak dihapus |
+| slug_registry | slug PK, invitation_id, route_kind, redirect_to, created_at, created_by | Registry tunggal untuk slug aktif dan alias; slug global unik; alias langsung menunjuk slug aktif terbaru |
+| invitation_settings | invitation_id PK, rsvp_enabled, rsvp_mode, rsvp_access_code_hash nullable, public_fields_json, settings_json, updated_at | dibuat otomatis bersama invitation; rsvp_mode: public/guest_list/access_code; access code hanya hash; pengaturan tervalidasi server-side |
 
-Catatan: invitation_versions menyimpan konten undangan yang sudah divalidasi. invitation_publications adalah jejak versi yang pernah dipublikasikan. Data publik harus dibentuk melalui query/view/function server yang hanya mengeluarkan field publik. Jangan membuka tabel privat langsung ke anon role.
+Catatan: invitation_versions menyimpan konten undangan yang sudah divalidasi dan immutable sejak dibuat. invitation_publications adalah jejak versi yang pernah dipublikasikan; satu record current dapat diubah satu kali menjadi unpublished, tetapi tidak dihapus. Trigger menyelaraskan publication_status pada invitations. slug_registry menjadi satu-satunya sumber kebenaran route undangan: current memiliki redirect_to NULL, alias langsung menunjuk current slug milik invitation yang sama. Fungsi change_invitation_slug mengganti slug dalam satu transaksi dan memperbarui semua alias. Unpublish tidak melepaskan reservasi slug. Data publik harus dibentuk melalui query/view/function server yang hanya mengeluarkan field publik. Jangan membuka tabel privat langsung ke anon role.
 
 ### tamu dan RSVP
 
@@ -96,7 +96,7 @@ Semua nilai uang menggunakan integer minor units dan currency ISO 4217. Midtrans
 - template_versions 1—N invitations.
 - invitations 1—N invitation_versions.
 - invitations 1—N invitation_publications.
-- invitations 1—N invitation_slug_aliases. Sesi/jadwal disimpan di snapshot content_json agar versi undangan tetap atomik.
+- invitations 1—N slug_registry. Slug aktif dan alias berada dalam satu registry global; sesi/jadwal disimpan di snapshot content_json agar versi undangan tetap atomik.
 - invitations 1—N guests dan rsvps.
 - workspaces 1—N media_assets.
 - invitations 1—N media_assets.
@@ -105,12 +105,14 @@ Semua nilai uang menggunakan integer minor units dan currency ISO 4217. Midtrans
 ## 4. Indeks dan constraint minimum
 
 - UNIQUE(workspaces.slug).
-- UNIQUE(workspace_members.workspace_id, workspace_members.user_id).
-- Partial UNIQUE(workspace_members.workspace_id) WHERE role = 'owner'.
+- UNIQUE(workspaces.owner_user_id) WHERE is_default untuk satu default workspace per owner.
+- PRIMARY KEY(workspace_members.workspace_id, workspace_members.user_id).
+- DEFERRABLE INITIALLY DEFERRED FK (workspaces.id, workspaces.owner_user_id) → workspace_members(workspace_id,user_id), sehingga owner selalu anggota.
 - UNIQUE(event_types.code), UNIQUE(templates.code).
 - UNIQUE(template_versions.template_id, template_versions.version).
-- UNIQUE(invitations.slug).
-- UNIQUE(invitation_slug_aliases.old_slug); validasi lintas tabel memastikan slug aktif tidak bertabrakan dengan alias dan sebaliknya.
+- PRIMARY KEY(slug_registry.slug) berlaku untuk semua slug aktif dan alias.
+- UNIQUE(slug_registry.invitation_id) WHERE route_kind = 'current' membatasi maksimal satu slug aktif per undangan.
+- FK komposit DEFERRABLE (redirect_to, invitation_id) → slug_registry(slug, invitation_id), CHECK konsistensi current/alias, dan CHECK redirect_to <> slug.
 - UNIQUE(invitation_versions.invitation_id, invitation_versions.version).
 - Index pada seluruh FK yang sering dipakai.
 - Index invitations(workspace_id, created_at DESC).
@@ -120,15 +122,15 @@ Semua nilai uang menggunakan integer minor units dan currency ISO 4217. Midtrans
 - CHECK guest_count >= 1 dan size_bytes >= 0.
 - CHECK event_ends_at > event_starts_at jika keduanya diisi.
 
-Slug aktif dan alias lama sama-sama direservasi secara global. Penggantian slug dilakukan dalam transaksi: simpan alias lama, ubah slug aktif, dan perbarui seluruh alias milik undangan agar langsung menunjuk slug terbaru (tanpa rantai redirect). Resolver harus mencegah loop. Unpublish tidak otomatis melepaskan slug. Penghapusan undangan menonaktifkan slug dan alias melalui lifecycle penghapusan.
+Slug aktif dan alias lama direservasi oleh primary key global slug_registry.slug. Penggantian slug dilakukan dalam satu transaksi: insert slug current baru, ubah current lama menjadi alias, lalu perbarui seluruh alias milik undangan agar langsung menunjuk slug current baru. FK komposit memastikan target alias milik undangan yang sama; CHECK mencegah self-loop. Partial unique index membatasi satu current per undangan. Unpublish tidak melepaskan reservasi. Draft boleh belum memiliki slug; publikasi wajib memiliki satu current slug. Registry dihapus hanya saat purge final.
 
 ## 5. RLS dan akses
 
 - profiles: user membaca/mengubah profile sendiri; akses admin terpisah.
 - workspaces: anggota dapat membaca; hanya owner/admin dapat mengubah sesuai kebijakan.
-- workspace_members: anggota dapat melihat daftar anggota; hanya owner/admin mengelola.
-- templates/event_types: read-only untuk user; mutasi hanya jalur admin server.
-- invitations, versions, settings, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
+- workspace_members: policy dasar migration 001 hanya mengizinkan user membaca baris membership miliknya sendiri untuk menghindari RLS rekursif. Daftar anggota, perubahan role, dan penghapusan membership belum diekspos melalui akses tabel langsung; operasi tersebut memerlukan jalur server/RPC terotorisasi yang akan dirancang dan diuji terpisah. Insert anggota dibatasi untuk owner/admin. FK owner mencegah penghapusan owner sebelum transfer.
+- templates/event_types: read-only untuk user terautentikasi; hanya event type aktif, template active, dan template version published yang terlihat. Mutasi hanya melalui jalur admin/server dengan service role.
+- invitations, versions, publications, settings, slug aliases: anggota workspace dapat membaca; admin/editor dapat membuat atau mengubah sesuai kolom yang diizinkan; viewer read-only. Version snapshot immutable.
 - automation_jobs, notification_logs, audit_logs: tidak dapat diakses publik; operasi melalui server-side.
 - billing tables: akses terbatas pada workspace terkait; perubahan status pembayaran hanya server-side.
 - public anonymous: tidak diberi SELECT langsung pada tabel privat. Gunakan endpoint server atau fungsi terkontrol untuk halaman publik dan RSVP.
@@ -146,9 +148,9 @@ Untuk UPDATE policies, sertakan USING dan WITH CHECK yang tepat. Pastikan SELECT
 
 ## 7. Strategi migration
 
-1. Migration 001: extension/utility yang diperlukan, enums/checks, profiles, workspaces, workspace_members; termasuk soft-delete fields dan constraint satu owner aktif.
-2. Migration 002: event_types, templates, template_versions.
-3. Migration 003: invitations, invitation_versions, invitation_publications, invitation_slug_aliases, invitation_settings.
+1. Migration 001: profiles, workspaces, workspace_members, RLS, bootstrap default workspace, transfer ownership, dan deferred FK penjamin owner.
+2. Migration 002: event_types, templates, template_versions, RLS read-only, dan aturan immutable setelah publish.
+3. Migration 003: invitations, invitation_versions, invitation_publications, slug_registry, invitation_settings, immutable snapshots, dan transaksi penggantian slug.
 4. Migration 004: guests, rsvps, rsvp_events, termasuk verifikasi mode guest_list/access_code.
 5. Migration 005: media_assets dan Storage policies.
 6. Migration 006: automation_jobs, notification_logs, audit_logs, idempotency_keys.
@@ -165,4 +167,7 @@ Setiap migration harus dapat diterapkan berurutan pada database kosong dan diuji
 4. MVP hanya mengaktifkan satu owner per workspace; UI kolaborasi belum tersedia. Tabel membership/role tetap disiapkan.
 5. Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner menggunakan soft-delete, lalu purge data operasional maksimal 30 hari. Acara yang telah lewat tidak memicu purge otomatis. Backup mengikuti retensi backup tersendiri.
 
-Dokumen ini adalah kontrak desain database, bukan migration SQL siap produksi.
+Migration 001 untuk identity/workspace telah diterapkan ke Supabase GOODNOONE dan diuji pada PostgreSQL 17 disposable melalui GitHub Actions. Migration domain berikutnya tetap harus diuji sebelum diterapkan. Slug_registry akan dibuat pada migration publikasi berikutnya. Slug_registry akan dibuat pada migration publikasi berikutnya.
+
+
+Migration 002 `20261214091152_event_catalog_templates.sql` telah diterapkan dan diverifikasi. Sebanyak 16 event type aktif tersedia; tabel templates dan template_versions sengaja masih kosong sampai desain template/editor disepakati.
