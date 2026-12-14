@@ -1,5 +1,5 @@
 -- GOODNOONE migration 001: identity and workspace foundation
--- Prepared for review only. Not applied to Supabase.
+-- Applied to the GOODNOONE Supabase project after isolated PostgreSQL CI validation.
 -- Ownership is authoritative in workspaces.owner_user_id.
 -- A deferred composite FK guarantees the owner remains a workspace member.
 
