@@ -44,13 +44,13 @@ Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, r
 
 | Tabel | Kolom penting | Aturan |
 |---|---|---|
-| invitations | id, workspace_id, event_type_id, template_version_id, title, publication_status, event_status, event_starts_at, event_ends_at, timezone, created_by, deleted_at, purge_after, created_at, updated_at, archived_at | slug tidak disimpan di sini; route diatur oleh slug_registry |
-| invitation_versions | id, invitation_id, version, content_json, change_summary, created_by, created_at | UNIQUE(invitation_id,version); snapshot immutable |
-| invitation_publications | id, invitation_id, invitation_version_id, published_at, unpublished_at, published_by, is_current | publikasi menunjuk versi spesifik; tidak menyimpan salinan slug |
+| invitations | id, workspace_id, event_type_id, template_id, template_version_id, current_version_id, title, publication_status, event_status, event_starts_at, event_ends_at, timezone, created_by, deleted_at, purge_after, created_at, updated_at, archived_at | template dan event type harus cocok; current_version_id menunjuk snapshot milik undangan; slug diatur slug_registry |
+| invitation_versions | id, invitation_id, version, content_json, change_summary, created_by, created_at | UNIQUE(invitation_id,version); semua snapshot immutable; setiap save membuat versi baru |
+| invitation_publications | id, invitation_id, invitation_version_id, published_at, unpublished_at, published_by, is_current | publikasi menunjuk snapshot spesifik; satu current publication per undangan; riwayat tidak dihapus |
 | slug_registry | slug PK, invitation_id, route_kind, redirect_to, created_at, created_by | Registry tunggal untuk slug aktif dan alias; slug global unik; alias langsung menunjuk slug aktif terbaru |
-| invitation_settings | invitation_id PK, rsvp_enabled, rsvp_mode, rsvp_access_code_hash nullable, public_fields_json, settings_json, updated_at | rsvp_mode: public/guest_list/access_code; access code hanya hash; pengaturan tervalidasi server-side |
+| invitation_settings | invitation_id PK, rsvp_enabled, rsvp_mode, rsvp_access_code_hash nullable, public_fields_json, settings_json, updated_at | dibuat otomatis bersama invitation; rsvp_mode: public/guest_list/access_code; access code hanya hash; pengaturan tervalidasi server-side |
 
-Catatan: invitation_versions menyimpan konten undangan yang sudah divalidasi. invitation_publications adalah jejak versi yang pernah dipublikasikan. slug_registry menjadi satu-satunya sumber kebenaran route undangan: route_kind current memiliki redirect_to NULL, sedangkan alias memiliki redirect_to yang menunjuk slug current milik invitation yang sama. Data publik harus dibentuk melalui query/view/function server yang hanya mengeluarkan field publik. Jangan membuka tabel privat langsung ke anon role.
+Catatan: invitation_versions menyimpan konten undangan yang sudah divalidasi dan immutable sejak dibuat. invitation_publications adalah jejak versi yang pernah dipublikasikan; satu record current dapat diubah satu kali menjadi unpublished, tetapi tidak dihapus. Trigger menyelaraskan publication_status pada invitations. slug_registry menjadi satu-satunya sumber kebenaran route undangan: current memiliki redirect_to NULL, alias langsung menunjuk current slug milik invitation yang sama. Fungsi change_invitation_slug mengganti slug dalam satu transaksi dan memperbarui semua alias. Unpublish tidak melepaskan reservasi slug. Data publik harus dibentuk melalui query/view/function server yang hanya mengeluarkan field publik. Jangan membuka tabel privat langsung ke anon role.
 
 ### tamu dan RSVP
 
@@ -130,7 +130,7 @@ Slug aktif dan alias lama direservasi oleh primary key global slug_registry.slug
 - workspaces: anggota dapat membaca; hanya owner/admin dapat mengubah sesuai kebijakan.
 - workspace_members: policy dasar migration 001 hanya mengizinkan user membaca baris membership miliknya sendiri untuk menghindari RLS rekursif. Daftar anggota, perubahan role, dan penghapusan membership belum diekspos melalui akses tabel langsung; operasi tersebut memerlukan jalur server/RPC terotorisasi yang akan dirancang dan diuji terpisah. Insert anggota dibatasi untuk owner/admin. FK owner mencegah penghapusan owner sebelum transfer.
 - templates/event_types: read-only untuk user terautentikasi; hanya event type aktif, template active, dan template version published yang terlihat. Mutasi hanya melalui jalur admin/server dengan service role.
-- invitations, versions, settings, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
+- invitations, versions, publications, settings, slug aliases: anggota workspace dapat membaca; admin/editor dapat membuat atau mengubah sesuai kolom yang diizinkan; viewer read-only. Version snapshot immutable.
 - automation_jobs, notification_logs, audit_logs: tidak dapat diakses publik; operasi melalui server-side.
 - billing tables: akses terbatas pada workspace terkait; perubahan status pembayaran hanya server-side.
 - public anonymous: tidak diberi SELECT langsung pada tabel privat. Gunakan endpoint server atau fungsi terkontrol untuk halaman publik dan RSVP.
@@ -150,7 +150,7 @@ Untuk UPDATE policies, sertakan USING dan WITH CHECK yang tepat. Pastikan SELECT
 
 1. Migration 001: profiles, workspaces, workspace_members, RLS, bootstrap default workspace, transfer ownership, dan deferred FK penjamin owner.
 2. Migration 002: event_types, templates, template_versions, RLS read-only, dan aturan immutable setelah publish.
-3. Migration 003: invitations, invitation_versions, invitation_publications, slug_registry, invitation_settings.
+3. Migration 003: invitations, invitation_versions, invitation_publications, slug_registry, invitation_settings, immutable snapshots, dan transaksi penggantian slug.
 4. Migration 004: guests, rsvps, rsvp_events, termasuk verifikasi mode guest_list/access_code.
 5. Migration 005: media_assets dan Storage policies.
 6. Migration 006: automation_jobs, notification_logs, audit_logs, idempotency_keys.

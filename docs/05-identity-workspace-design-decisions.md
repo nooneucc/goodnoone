@@ -47,3 +47,16 @@ Migration `20261214085726_identity_workspace_foundation.sql` menyiapkan profiles
 
 
 Status migration katalog: `20261214091152_event_catalog_templates.sql` telah diterapkan ke project Supabase GOODNOONE. Kategori awal berjumlah 16; belum ada template visual yang dibuat.
+
+
+## Invitation, publication, dan slug lifecycle
+
+- Invitation dimiliki workspace dan wajib memakai event type yang sama dengan template aktif serta template version yang sudah diterbitkan.
+- Setiap penyimpanan konten membuat row baru di `invitation_versions`; snapshot lama tidak pernah diedit atau dihapus.
+- `invitations.current_version_id` menunjuk snapshot draft terkini dengan composite FK agar tidak dapat menunjuk versi milik invitation lain.
+- Publication menunjuk satu versi spesifik. Hanya ada satu publication current; unpublish menutup record tersebut sekali dan mengubah status invitation melalui trigger. Riwayat publication tidak dihapus.
+- Slug disimpan di registry global. Slug current dan alias sama-sama unik global. Alias wajib langsung mengarah ke current slug milik invitation yang sama; alias chain dilarang.
+- Perubahan slug dijalankan dalam satu transaksi melalui `change_invitation_slug`; seluruh alias diarahkan langsung ke slug current baru. Unpublish tidak melepas slug.
+- RSVP settings dibuat otomatis saat invitation dibuat. Access code hanya disimpan sebagai hash.
+- Tabel invitation tidak diberi akses anon langsung. Halaman publik dan RSVP akan menggunakan server-side safe projection/endpoint pada tahap berikutnya.
+- Anggota workspace dapat membaca invitation; role viewer read-only; admin/editor dapat mengelola draft dan publikasi melalui kebijakan RLS yang dibatasi kolom.

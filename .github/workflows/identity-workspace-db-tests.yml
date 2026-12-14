@@ -5,6 +5,7 @@ on:
     branches:
       - foundation/identity-workspace-migration
       - foundation/event-catalog-templates
+      - foundation/invitations-publication
   pull_request:
     branches:
       - main
@@ -58,3 +59,9 @@ jobs:
 
       - name: Test event catalog, template publication, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/event_catalog_templates.test.sql
+
+      - name: Apply invitation and publication schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214092500_invitations_publication.sql
+
+      - name: Test invitation versions, publication, slug registry, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitations_publication.test.sql
