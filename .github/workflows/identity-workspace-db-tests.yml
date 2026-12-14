@@ -9,6 +9,7 @@ on:
       - feature/invitation-draft-api
       - feature/starter-template-catalog
       - feature/invitation-content-editor
+      - chore/security-index-hardening
   pull_request:
     branches:
       - main
@@ -86,3 +87,9 @@ jobs:
 
       - name: Test starter template catalog and publication state
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/starter_template_catalog.test.sql
+
+      - name: Apply security and FK index hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214110000_security_fk_index_hardening.sql
+
+      - name: Test security and FK index hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/security_fk_index_hardening.test.sql
