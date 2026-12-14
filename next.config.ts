@@ -1,3 +1,13 @@
 import type { NextConfig } from "next";
-const nextConfig: NextConfig = { poweredByHeader: false };
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+const nextConfig: NextConfig = {
+  output: "export",
+  trailingSlash: true,
+  basePath,
+  poweredByHeader: false,
+  images: { unoptimized: true },
+};
+
 export default nextConfig;
