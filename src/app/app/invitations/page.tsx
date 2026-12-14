@@ -26,7 +26,7 @@ function InvitationDetailContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!invitationId) { setLoading(false); setError("ID undangan tidak ditemukan."); return; }
+    if (!invitationId) return;
     let active = true;
     async function load() {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
