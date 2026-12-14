@@ -183,7 +183,7 @@ Strategi upload dapat memakai signed URL. Server memverifikasi path, ukuran, MIM
 
 ### Sesi/jadwal acara
 
-Satu invitation memiliki satu acara utama. Detail waktu/lokasi sesi disimpan sebagai daftar invitation_schedules dan dikelola sebagai bagian dari konten undangan melalui PATCH /api/v1/invitations/:invitationId/content. Setiap sesi memiliki id stabil, title, startsAt, endsAt opsional, timezone, location, dan sortOrder. Ini bukan model multi-event independen.
+Satu invitation memiliki satu acara utama. Detail waktu/lokasi sesi disimpan sebagai daftar invitation_schedules dan dikelola sebagai bagian dari konten undangan melalui PATCH /api/v1/invitations/:invitationId/content dalam transaksi yang sama dengan pembuatan invitation_version. Setiap sesi memiliki id stabil, title, startsAt, endsAt opsional, timezone, location, dan sortOrder. Ini bukan model multi-event independen.
 
 ## 4. Kontrak event internal
 
