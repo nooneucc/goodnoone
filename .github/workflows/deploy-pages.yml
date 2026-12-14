@@ -45,12 +45,7 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /goodnoone
           NEXT_PUBLIC_SUPABASE_URL: https://twpidqyvwjojvfsoxxmd.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-
-      - name: Ensure public Supabase key is configured
-        run: test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-        env:
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_c63zR4gHXsvL_PJJTC24TQ_WeK7Xpdj
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
