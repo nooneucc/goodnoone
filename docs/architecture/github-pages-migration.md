@@ -123,10 +123,10 @@ The invitation version schema check must remain inside the deployed Edge Functio
 - `save-invitation-content` is deployed with JWT verification enabled; it validates the content against the template JSON Schema before calling the versioning RPC.
 - Signup now stores the full name and workspace bootstrap details in Supabase signup metadata instead of putting those values in the email callback URL. The callback still accepts the old query parameters for already-issued confirmation links.
 - A missing invitation ID now renders a clear editor error instead of remaining in a loading state.
-- The custom Pages workflow now permits test deployment from the migration branch and production deployment from `main`. Pull requests still do not deploy.
+- The custom Pages workflow now permits test deployment from the migration branch and production deployment from `main`. Pull requests still do not deploy. The latest migration-branch build, static export, artifact upload, and `actions/deploy-pages` deployment all completed successfully; GitHub reported the published URL as `https://nooneucc.github.io/goodnoone/`.
 - Important: the GitHub-generated `pages build and deployment` workflow is still building from the repository root (`path: .`), not from Next.js `out/`. Therefore its successful deployment does not by itself prove the Next.js application artifact is live. The repository Pages source must be set to **GitHub Actions** in Settings → Pages, and the custom workflow's deployment job must complete successfully before claiming the static app is published.
 - Supabase Auth Site URL and redirect allowlist still require updating to the confirmed Pages callback URL. The current connector does not expose the Auth URL configuration controls, so this setting cannot be changed from the available project tools.
-- Live signup/email-confirmation/login/editor/public-RSVP browser tests remain outstanding. Do not merge PR #13 or declare production launch complete until those checks pass.
+- Live signup/email-confirmation/login/editor/public-RSVP browser tests remain outstanding. Supabase Auth Site URL and redirect allowlist still need the GitHub Pages callback URL. Do not merge PR #13 or declare production launch complete until those checks pass.
 
 
 ### Reproducibility and migration history
