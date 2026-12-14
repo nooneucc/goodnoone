@@ -22,7 +22,7 @@ insert into public.template_versions (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   1,
   '{"sections":[]}'::jsonb,
-  '{}'::jsonb,
+  '{"event":{"startsAt":null,"endsAt":null,"timezone":"Asia/Jakarta"}}'::jsonb,
   '{}'::jsonb,
   '{}'::jsonb,
   '11111111-1111-4111-8111-111111111111'
