@@ -26,7 +26,7 @@ function workspaceSlug(name: string) {
   return slug.length >= 3 ? slug : "workspace-baru";
 }
 
-async function callbackOrigin() {
+async function callbackOrigin(): Promise<string> {
   if (process.env.NEXT_PUBLIC_SITE_URL) {
     return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   }
@@ -84,6 +84,7 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   }
 
   if (shouldRedirect) redirect("/app");
+  return { error: "Pendaftaran belum dapat diselesaikan. Silakan masuk kembali." };
 }
 
 export async function signIn(_previous: AuthState, formData: FormData): Promise<AuthState> {
