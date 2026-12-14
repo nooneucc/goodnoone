@@ -47,7 +47,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
 
       - name: Apply migration to disposable PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214000000_identity_workspace.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214085726_identity_workspace_foundation.sql
 
       - name: Test bootstrap, ownership constraints, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/identity_workspace.test.sql
