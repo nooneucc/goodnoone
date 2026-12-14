@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";\nimport { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type EventType = { id: string; code: string; name: string };
 type Template = { id: string; event_type_id: string; name: string; current_version_id: string };
 
 export default function NewInvitationPage() {
+  const router = useRouter();
   const [workspaceId, setWorkspaceId] = useState("");
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -58,7 +60,7 @@ export default function NewInvitationPage() {
     }
     load().catch((cause) => { if (active) { setError(cause instanceof Error ? cause.message : "Data template gagal dimuat."); setLoading(false); } });
     return () => { active = false; };
-  }, []);
+  }, [router]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
@@ -91,7 +93,7 @@ export default function NewInvitationPage() {
         <label htmlFor="event-type">Jenis acara</label><select id="event-type" value={eventTypeId} onChange={(e) => { setEventTypeId(e.target.value); setTemplateId(""); }} required>{eventTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <label htmlFor="template">Template</label><select id="template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} required><option value="">Pilih template</option>{availableTemplates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <div className="form-grid"><div><label htmlFor="event-start">Waktu mulai (opsional)</label><input id="event-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></div>
-        <div><label htmlFor="event-end">Waktu selesai (opsional)</label><input id="event-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></div></div>
+          <div><label htmlFor="event-end">Waktu selesai (opsional)</label><input id="event-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></div></div>
         <label htmlFor="timezone">Zona waktu</label><select id="timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)}><option value="Asia/Jakarta">WIB — Asia/Jakarta</option><option value="Asia/Makassar">WITA — Asia/Makassar</option><option value="Asia/Jayapura">WIT — Asia/Jayapura</option><option value="Asia/Singapore">Asia/Singapore</option><option value="UTC">UTC</option></select>
         {error && <p className="form-message error" role="alert">{error}</p>}
         <button className="primary-button" type="submit" disabled={submitting || !selectedTemplate}>{submitting ? "Membuat draft..." : "Buat draft undangan"}</button>
