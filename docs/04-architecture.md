@@ -23,8 +23,8 @@
 | Jobs | PostgreSQL job table + scheduled worker untuk MVP |
 | RSVP | Tiga mode per undangan: public, guest_list, access_code |
 | Event model | Satu acara utama per undangan dengan banyak sesi/jadwal dalam snapshot versi |
-| Slug | Slug dapat diganti; slug lama menjadi alias/redirect |
-| Workspace MVP | Satu owner aktif melalui UI; membership schema disiapkan |
+| Slug | Satu slug_registry global menyimpan slug aktif dan alias; unique slug lintas keduanya; alias langsung redirect ke slug aktif terbaru |
+| Workspace MVP | workspaces.owner_user_id menjadi sumber kebenaran; deferred composite FK memastikan owner selalu anggota; membership role admin/editor/viewer |
 | Retention | Soft-delete oleh owner; purge data operasional maksimal 30 hari |
 | Payment | Adapter provider; Midtrans fase komersial |
 | UI | Ditunda sampai domain dan core flow stabil |
@@ -66,7 +66,7 @@ Route Handler tidak boleh menjadi tempat seluruh business logic. Domain module t
 
 ## 5. Multi-tenancy dan ownership
 
-Workspace adalah batas isolasi data. Tabel bisnis privat memiliki workspace_id langsung atau dapat diturunkan secara aman melalui relasi. Setiap operasi:
+Workspace adalah batas isolasi data. workspaces.owner_user_id adalah sumber kebenaran tunggal untuk kepemilikan; workspace_members menyimpan anggota lain dan role admin/editor/viewer tanpa menggandakan role owner. Deferred composite FK dari (workspaces.id, owner_user_id) ke membership menjamin owner selalu menjadi anggota. Transfer hanya ke anggota yang sudah ada dan dilakukan dalam satu transaksi; owner lama tidak dapat dihapus sebelum transfer selesai. Tabel bisnis privat memiliki workspace_id langsung atau dapat diturunkan secara aman melalui relasi. Setiap operasi:
 1. Memvalidasi user session.
 2. Memastikan membership aktif.
 3. Memeriksa role/permission untuk aksi tersebut.
@@ -97,7 +97,7 @@ Status acara dapat dihitung dari jadwal, kecuali pembatalan yang eksplisit. Stat
 ## 8. Alur inti
 
 ### Bootstrap akun
-Supabase Auth menciptakan user. Proses bootstrap server-side membuat profile dan workspace awal secara idempotent. Jika gagal, proses dapat diulang tanpa duplikasi.
+Supabase Auth menciptakan user. RPC bootstrap_default_workspace yang SECURITY INVOKER membuat profile dan default workspace secara idempotent, lalu membuat membership owner dalam transaksi yang sama. Unique partial index pada (owner_user_id) untuk is_default mencegah default workspace ganda. Deferred composite FK memastikan workspace tidak dapat commit tanpa membership owner. Fungsi tidak memakai SECURITY DEFINER.
 
 ### Membuat undangan
 User memilih event type dan template version. Server memeriksa template aktif, membuat invitation draft, menyalin default content, dan mencatat versi awal.
@@ -112,7 +112,7 @@ User meminta publish. Server memeriksa kelengkapan, hak akses, slug, dan versi y
 Guest membuka publikasi aktif dan mengirim RSVP. Server memeriksa status publikasi, pengaturan RSVP, mode akses, rate limit, input, dan deduplication. Mode public menerima submission terbuka; guest_list memverifikasi tamu/token; access_code memverifikasi kode. Data RSVP tidak diekspos ke visitor lain.
 
 ### Penggantian slug
-Owner dapat mengganti slug melalui use case khusus. Dalam satu transaksi, sistem menyimpan slug lama sebagai alias, memperbarui slug aktif, memperbarui seluruh alias lama agar langsung menunjuk slug terbaru, dan memastikan tidak ada konflik dengan slug/alias lain. Request ke slug lama diarahkan langsung ke slug terbaru tanpa rantai redirect. Unpublish tidak melepaskan reservasi slug.
+Owner dapat mengganti slug melalui use case khusus. Dalam satu transaksi, sistem menggunakan satu slug_registry global: insert slug current baru, ubah current lama menjadi alias, dan perbarui semua redirect_to alias milik invitation agar langsung menunjuk slug current terbaru. PRIMARY KEY global mencegah benturan aktif-vs-alias; FK komposit memastikan target redirect milik invitation yang sama; CHECK mencegah self-loop; partial unique index membatasi satu current per invitation. Request ke alias diarahkan langsung ke slug terbaru tanpa rantai redirect. Unpublish tidak melepaskan reservasi slug.
 
 ## 9. Security architecture
 
