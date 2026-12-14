@@ -183,7 +183,7 @@ grant select, insert on public.invitation_versions to authenticated;
 grant select, insert on public.invitation_publications to authenticated;
 grant update (is_current, unpublished_at) on public.invitation_publications to authenticated;
 grant select, insert on public.slug_registry to authenticated;
-grant update (route_kind, redirect_to) on public.slug_registry to authenticated;
+grant update (slug) on public.slug_registry to authenticated;
 grant select (invitation_id, rsvp_enabled, rsvp_mode, public_fields_json, settings_json, updated_at)
   on public.invitation_settings to authenticated;
 grant insert (invitation_id, rsvp_enabled, rsvp_mode, public_fields_json, settings_json, updated_at)
@@ -610,12 +610,14 @@ create trigger invitation_publications_sync_status
   after insert or update of is_current, unpublished_at on public.invitation_publications
   for each row execute function private.sync_invitation_publication_status();
 
+drop trigger if exists slug_alias_target_must_be_current on public.slug_registry;
+
 create or replace function private.validate_slug_alias_target()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 declare
   v_target_kind text;
 begin
@@ -631,14 +633,86 @@ begin
     end if;
   end if;
 
-  return null;
+  return new;
 end;
-$$;
+$;
 
-create constraint trigger slug_alias_target_must_be_current
-  after insert or update on public.slug_registry
-  deferrable initially deferred
+create trigger slug_alias_target_must_be_current
+  before insert or update on public.slug_registry
   for each row execute function private.validate_slug_alias_target();
+
+create or replace function private.prevent_slug_alias_rename()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if old.route_kind = 'alias'
+    and (new.slug is distinct from old.slug or new.route_kind is distinct from old.route_kind) then
+    raise exception 'Slug aliases are permanent and cannot be renamed or converted'
+      using errcode = '55000';
+  end if;
+  return new;
+end;
+$;
+
+create trigger slug_aliases_are_permanent
+  before update of slug, route_kind on public.slug_registry
+  for each row execute function private.prevent_slug_alias_rename();
+
+-- When a current slug changes, preserve the old slug as an alias and retarget all aliases.
+create or replace function private.preserve_slug_aliases()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_workspace_id uuid;
+  v_publication_status text;
+begin
+  if old.route_kind <> 'current' or new.route_kind <> 'current' or old.slug = new.slug then
+    return new;
+  end if;
+
+  if auth.uid() is null then
+    raise exception 'Authentication required to change a slug'
+      using errcode = '42501';
+  end if;
+
+  select i.workspace_id, i.publication_status
+    into v_workspace_id, v_publication_status
+  from public.invitations i
+  where i.id = new.invitation_id;
+
+  if not found or v_publication_status <> 'published'
+    or not exists (
+      select 1 from public.workspace_members wm
+      where wm.workspace_id = v_workspace_id
+        and wm.user_id = auth.uid()
+        and wm.role in ('admin', 'editor')
+    ) then
+    raise exception 'Published invitation editor authorization required'
+      using errcode = '42501';
+  end if;
+
+  insert into public.slug_registry (slug, invitation_id, route_kind, redirect_to, created_by)
+  values (old.slug, new.invitation_id, 'alias', new.slug, auth.uid());
+
+  update public.slug_registry
+  set redirect_to = new.slug
+  where invitation_id = new.invitation_id
+    and route_kind = 'alias'
+    and slug <> old.slug;
+
+  return new;
+end;
+$;
+
+create trigger current_slug_change_preserves_aliases
+  after update of slug on public.slug_registry
+  for each row execute function private.preserve_slug_aliases();
 
 create or replace function public.change_invitation_slug(
   p_invitation_id uuid,
@@ -648,7 +722,7 @@ returns void
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 declare
   v_workspace_id uuid;
   v_publication_status text;
@@ -660,7 +734,27 @@ begin
 
   if p_new_slug is null
     or p_new_slug <> lower(p_new_slug)
-    or p_new_slug !~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' then
+    or p_new_slug !~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]
+
+revoke all on function private.validate_invitation_template_version() from public, anon, authenticated;
+revoke all on function private.create_default_invitation_settings() from public, anon, authenticated;
+revoke all on function private.prevent_invitation_version_mutation() from public, anon, authenticated;
+revoke all on function private.prevent_publication_history_mutation() from public, anon, authenticated;
+revoke all on function private.sync_invitation_publication_status() from public, anon, authenticated;
+revoke all on function private.validate_slug_alias_target() from public, anon, authenticated;
+revoke all on function private.prevent_slug_alias_rename() from public, anon, authenticated;
+revoke all on function private.preserve_slug_aliases() from public, anon, authenticated;
+
+revoke all on function public.change_invitation_slug(uuid, text) from public, anon;
+grant execute on function public.change_invitation_slug(uuid, text) to authenticated;
+
+comment on table public.invitations is 'Workspace-scoped invitation draft and lifecycle record. Public content is served through a safe server projection.';
+comment on table public.invitation_versions is 'Immutable invitation content snapshots. Every save creates a new version.';
+comment on table public.invitation_publications is 'Publication history referencing an exact immutable invitation version.';
+comment on table public.slug_registry is 'Global unique current slugs and permanent aliases. Alias targets always point directly to the current slug.';
+comment on table public.invitation_settings is 'Private RSVP and public-field configuration. Access codes are stored as hashes only.';
+comment on function public.change_invitation_slug(uuid, text) is 'Atomically reserves a new current slug and rewrites every alias to point directly to it.';
+ then
     raise exception 'Slug must be 3-63 lowercase letters, numbers, or hyphens'
       using errcode = '22023';
   end if;
@@ -699,21 +793,13 @@ begin
     values (p_new_slug, p_invitation_id, 'current', auth.uid());
   else
     update public.slug_registry
-    set route_kind = 'alias',
-        redirect_to = p_new_slug
+    set slug = p_new_slug
     where slug = v_current_slug
-      and invitation_id = p_invitation_id;
-
-    insert into public.slug_registry (slug, invitation_id, route_kind, created_by)
-    values (p_new_slug, p_invitation_id, 'current', auth.uid());
-
-    update public.slug_registry
-    set redirect_to = p_new_slug
-    where invitation_id = p_invitation_id
-      and route_kind = 'alias';
+      and invitation_id = p_invitation_id
+      and route_kind = 'current';
   end if;
 end;
-$$;
+$;
 
 revoke all on function private.validate_invitation_template_version() from public, anon, authenticated;
 revoke all on function private.create_default_invitation_settings() from public, anon, authenticated;
