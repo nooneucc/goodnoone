@@ -40,6 +40,16 @@ export default async function WorkspacePage() {
     }
   }
 
+  const { data: invitations } = workspace
+    ? await supabase
+        .from("invitations")
+        .select("id, title, publication_status, event_starts_at, created_at")
+        .eq("workspace_id", workspace.id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(20)
+    : { data: [] };
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("display_name")
@@ -75,7 +85,30 @@ export default async function WorkspacePage() {
         <div className="status-line"><span>Workspace</span><strong>{workspace ? "Aktif" : "Belum tersedia"}</strong></div>
       </section>
 
-      <p className="auth-footnote">MODUL UNDANGAN AKAN DIBANGUN PADA TAHAP BERIKUTNYA</p>
+      <section className="invitation-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">WORKSPACE / UNDANGAN</p>
+            <h2>Undangan Anda</h2>
+          </div>
+          {workspace && <Link className="primary-link" href="/app/invitations/new">Buat undangan <span>↗</span></Link>}
+        </div>
+        {invitations?.length ? (
+          <div className="invitation-list">
+            {invitations.map((invitation) => (
+              <Link className="invitation-row" href={`/app/invitations/${invitation.id}`} key={invitation.id}>
+                <span><strong>{invitation.title}</strong><small>{invitation.event_starts_at ? new Date(invitation.event_starts_at).toLocaleDateString("id-ID") : "Tanggal belum diatur"}</small></span>
+                <span className="invitation-status">{invitation.publication_status}</span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <p>Belum ada undangan di workspace ini.</p>
+            {workspace && <Link href="/app/invitations/new">Buat draft pertama</Link>}
+          </div>
+        )}
+      </section>
     </main>
   );
 }
