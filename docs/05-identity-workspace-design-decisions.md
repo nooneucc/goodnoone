@@ -33,3 +33,17 @@ Status: Migration 001 telah diterapkan ke project Supabase GOODNOONE dan diverif
 ## Batas implementasi
 
 Migration `20261214085726_identity_workspace_foundation.sql` menyiapkan profiles, workspaces, workspace_members, RLS, bootstrap default workspace, dan transfer ownership. Migration ini telah dijalankan pada project Supabase GOODNOONE. Tabel dibuat kosong; tidak ada data pengguna yang dimigrasikan. `slug_registry` akan dibuat pada migration publikasi setelah tabel invitations tersedia.
+
+
+## Katalog event dan template
+
+- `event_types` menjadi katalog kategori acara terpusat. User hanya dapat membaca kategori aktif; pengelolaan katalog hanya melalui jalur server.
+- Migration katalog menyediakan kategori umum dan kategori yang lazim dipakai di Indonesia, tanpa mengunci sistem pada satu jenis acara.
+- `templates` mengacu ke satu event type. Status `draft`, `active`, atau `archived`; template active wajib menunjuk `current_version_id` yang berasal dari template itu sendiri dan sudah diterbitkan.
+- `template_versions` menyimpan schema, default data, theme, dan validation sebagai JSON object. Setelah `published_at` terisi, versi tidak dapat diubah atau dihapus; perubahan harus membuat versi baru.
+- User terautentikasi hanya dapat membaca event type aktif, template active, dan versi yang telah diterbitkan. Role client tidak memiliki hak tulis langsung.
+- Tidak ada template visual yang di-seed pada migration ini. Template pertama dibuat setelah sistem editor dan kontrak konten disepakati.
+- Thumbnail template ditunda sampai media/storage migration agar tidak membuat FK placeholder.
+
+
+Status migration katalog: `20261214091152_event_catalog_templates.sql` telah diterapkan ke project Supabase GOODNOONE. Kategori awal berjumlah 16; belum ada template visual yang dibuat.

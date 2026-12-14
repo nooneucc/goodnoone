@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - foundation/identity-workspace-migration
+      - foundation/event-catalog-templates
   pull_request:
     branches:
       - main
@@ -51,3 +52,9 @@ jobs:
 
       - name: Test bootstrap, ownership constraints, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/identity_workspace.test.sql
+
+      - name: Apply event catalog and template schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214091152_event_catalog_templates.sql
+
+      - name: Test event catalog, template publication, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/event_catalog_templates.test.sql
