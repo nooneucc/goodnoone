@@ -4,14 +4,19 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, signUp, type AuthState } from "@/app/auth/actions";
 
-type Props = { mode: "login" | "register" };
+type Props = { mode: "login" | "register"; notice?: string };
 
 const initialState: AuthState = {};
 
-export function AuthForm({ mode }: Props) {
+export function AuthForm({ mode, notice }: Props) {
   const action = mode === "register" ? signUp : signIn;
   const [state, formAction, pending] = useActionState(action, initialState);
   const isRegister = mode === "register";
+  const noticeText = notice === "confirmation"
+    ? "Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau daftar ulang."
+    : notice === "workspace"
+      ? "Konfirmasi akun berhasil, tetapi workspace belum dapat disiapkan. Silakan masuk untuk mencoba kembali."
+      : undefined;
 
   return (
     <main className="auth-shell">
@@ -24,6 +29,8 @@ export function AuthForm({ mode }: Props) {
             ? "Satu akun untuk mengelola seluruh undangan dan acara Anda."
             : "Lanjutkan mengelola workspace dan undangan Anda."}
         </p>
+
+        {noticeText && <p className="form-message error" role="alert">{noticeText}</p>}
 
         <form action={formAction} className="auth-form">
           {isRegister && (
