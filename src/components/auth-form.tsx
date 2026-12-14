@@ -52,13 +52,17 @@ export function AuthForm({ mode }: Props) {
         }
         const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
         const callback = new URL(`${window.location.origin}${basePath}/auth/callback/`);
-        callback.searchParams.set("workspace", workspaceName.trim());
-        callback.searchParams.set("slug", slugify(workspaceName));
-        callback.searchParams.set("name", fullName.trim());
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
           password,
-          options: { emailRedirectTo: callback.toString() },
+          options: {
+            emailRedirectTo: callback.toString(),
+            data: {
+              full_name: fullName.trim(),
+              workspace_name: workspaceName.trim(),
+              workspace_slug: slugify(workspaceName),
+            },
+          },
         });
         if (signUpError) throw signUpError;
         if (!data.user) throw new Error("Pendaftaran belum dapat diproses. Coba lagi.");
