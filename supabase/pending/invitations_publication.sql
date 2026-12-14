@@ -734,27 +734,7 @@ begin
 
   if p_new_slug is null
     or p_new_slug <> lower(p_new_slug)
-    or p_new_slug !~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]
-
-revoke all on function private.validate_invitation_template_version() from public, anon, authenticated;
-revoke all on function private.create_default_invitation_settings() from public, anon, authenticated;
-revoke all on function private.prevent_invitation_version_mutation() from public, anon, authenticated;
-revoke all on function private.prevent_publication_history_mutation() from public, anon, authenticated;
-revoke all on function private.sync_invitation_publication_status() from public, anon, authenticated;
-revoke all on function private.validate_slug_alias_target() from public, anon, authenticated;
-revoke all on function private.prevent_slug_alias_rename() from public, anon, authenticated;
-revoke all on function private.preserve_slug_aliases() from public, anon, authenticated;
-
-revoke all on function public.change_invitation_slug(uuid, text) from public, anon;
-grant execute on function public.change_invitation_slug(uuid, text) to authenticated;
-
-comment on table public.invitations is 'Workspace-scoped invitation draft and lifecycle record. Public content is served through a safe server projection.';
-comment on table public.invitation_versions is 'Immutable invitation content snapshots. Every save creates a new version.';
-comment on table public.invitation_publications is 'Publication history referencing an exact immutable invitation version.';
-comment on table public.slug_registry is 'Global unique current slugs and permanent aliases. Alias targets always point directly to the current slug.';
-comment on table public.invitation_settings is 'Private RSVP and public-field configuration. Access codes are stored as hashes only.';
-comment on function public.change_invitation_slug(uuid, text) is 'Atomically reserves a new current slug and rewrites every alias to point directly to it.';
- then
+    or p_new_slug !~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' then
     raise exception 'Slug must be 3-63 lowercase letters, numbers, or hyphens'
       using errcode = '22023';
   end if;
@@ -807,6 +787,8 @@ revoke all on function private.prevent_invitation_version_mutation() from public
 revoke all on function private.prevent_publication_history_mutation() from public, anon, authenticated;
 revoke all on function private.sync_invitation_publication_status() from public, anon, authenticated;
 revoke all on function private.validate_slug_alias_target() from public, anon, authenticated;
+revoke all on function private.prevent_slug_alias_rename() from public, anon, authenticated;
+revoke all on function private.preserve_slug_aliases() from public, anon, authenticated;
 
 revoke all on function public.change_invitation_slug(uuid, text) from public, anon;
 grant execute on function public.change_invitation_slug(uuid, text) to authenticated;
