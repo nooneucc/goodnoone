@@ -22,6 +22,14 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund --no-package-lock
+      - name: Check Supabase Edge Function types
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check Edge Functions
+        run: deno check --config supabase/functions/deno.json supabase/functions/save-invitation-content/index.ts
+
       - name: Lint
         run: npm run lint
       - name: Type check
