@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type InvitationContent = {
+export type InvitationContent = {
   hero?: { title?: string; subtitle?: string; coverImage?: string | null };
   event?: {
     name?: string;
