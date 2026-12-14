@@ -1,0 +1,33 @@
+# GOODNOONE — Keputusan Desain Identity dan Workspace
+
+Status: Disepakati untuk migration pertama; belum diterapkan ke database.
+
+## Kepemilikan workspace
+
+- `workspaces.owner_user_id` adalah satu-satunya sumber kebenaran owner.
+- `workspace_members` hanya menyimpan anggota dengan role `admin`, `editor`, atau `viewer`; role `owner` tidak diduplikasi.
+- Deferred composite foreign key `(workspaces.id, owner_user_id) -> workspace_members(workspace_id, user_id)` memastikan setiap workspace yang commit selalu memiliki tepat satu owner yang juga merupakan anggota.
+- Owner tidak dapat dikeluarkan sebelum ownership dipindahkan. Transfer hanya dapat ditujukan ke anggota yang sudah ada dan dilakukan dalam satu transaksi.
+- Owner lama tetap menjadi anggota dengan role yang sudah dimilikinya setelah transfer; demosi/penghapusan keanggotaan dilakukan melalui operasi terpisah yang diaudit.
+- Bootstrap default workspace bersifat idempotent melalui `bootstrap_default_workspace`; satu default workspace per user dijamin oleh partial unique index.
+- Fungsi bootstrap dan transfer menggunakan `SECURITY INVOKER`, bukan `SECURITY DEFINER`.
+
+## Akses membership pada migration awal
+
+- User hanya dapat membaca baris membership miliknya sendiri melalui RLS dasar.
+- Owner/admin dapat menambahkan anggota.
+- Perubahan role, penghapusan anggota, dan daftar anggota lengkap belum diekspos langsung; dibutuhkan jalur server/RPC yang memiliki authorization eksplisit dan menghindari policy RLS rekursif.
+- Tidak ada `service_role` key di browser.
+
+## Reservasi slug undangan
+
+- Satu tabel `slug_registry` menjadi sumber kebenaran slug aktif dan alias.
+- `slug` menjadi primary key global, sehingga slug aktif tidak dapat bentrok dengan alias.
+- `route_kind=current` memiliki `redirect_to=NULL`; `route_kind=alias` memiliki target slug current milik invitation yang sama.
+- Partial unique index membatasi maksimal satu current slug per invitation. Draft boleh belum memiliki slug; publikasi wajib membuat satu current slug.
+- Penggantian slug adalah satu transaksi: insert current baru, ubah current lama menjadi alias, dan arahkan seluruh alias lama langsung ke current terbaru.
+- Alias tidak membentuk rantai, tidak boleh self-reference, dan tidak dilepas saat unpublish. Registry dihapus hanya pada purge final sesuai retensi.
+
+## Batas implementasi
+
+Migration `20261214000000_identity_workspace.sql` menyiapkan profiles, workspaces, workspace_members, RLS, bootstrap default workspace, dan transfer ownership. Migration ini belum dijalankan pada project Supabase. `slug_registry` akan dibuat pada migration publikasi setelah tabel invitations tersedia.
