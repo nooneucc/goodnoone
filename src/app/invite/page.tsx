@@ -60,7 +60,8 @@ function PublicInvitationContent() {
     return () => { active = false; };
   }, [slug, router]);
 
-  if (!slug) return <main className="public-page"><section className="public-shell public-error"><h1>Alamat undangan tidak lengkap.</h1></section></main>;\n  if (loading) return <main className="public-page"><p className="public-loading">Memuat undangan...</p></main>;
+  if (!slug) return <main className="public-page"><section className="public-shell public-error"><h1>Alamat undangan tidak lengkap.</h1></section></main>;
+  if (loading) return <main className="public-page"><p className="public-loading">Memuat undangan...</p></main>;
   if (error || !invitation) return <main className="public-page"><section className="public-shell public-error">
     <Link className="brand" href="/">GOODNOONE<span>®</span></Link><p className="eyebrow">UNDANGAN DIGITAL</p>
     <h1>Undangan tidak tersedia.</h1><p>{error || "Undangan tidak ditemukan."}</p>
