@@ -97,5 +97,8 @@ jobs:
       - name: Apply public invitation and RSVP migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214104139_public_invitation_rsvp.sql
 
+      - name: Apply public RSVP invoker hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214104929_public_rsvp_invoker_policy.sql
+
       - name: Test public invitation projection and RSVP
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/public_invitation_rsvp.test.sql
