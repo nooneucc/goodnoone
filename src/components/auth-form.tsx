@@ -7,8 +7,15 @@ import { createClient } from "@/lib/supabase/client";
 
 type Props = { mode: "login" | "register" };
 
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+function getSearchSnapshot() { return window.location.search; }
+function getServerSearchSnapshot() { return ""; }
+
 function slugify(value: string) {
-  const slug = value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+  const slug = value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
   return slug.length >= 3 ? slug : "workspace-baru";
 }
@@ -16,9 +23,13 @@ function slugify(value: string) {
 export function AuthForm({ mode }: Props) {
   const isRegister = mode === "register";
   const router = useRouter();
-  const search = useSyncExternalStore((callback) => { window.addEventListener("popstate", callback); return () => window.removeEventListener("popstate", callback); }, () => window.location.search, () => "");
+  const search = useSyncExternalStore(subscribeToLocation, getSearchSnapshot, getServerSearchSnapshot);
   const errorCode = new URLSearchParams(search).get("error");
-  const notice = errorCode === "confirmation" ? "Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau daftar ulang." : errorCode === "workspace" ? "Akun berhasil dikonfirmasi, tetapi workspace belum siap. Masuk untuk mencoba menyiapkannya kembali." : "";
+  const notice = errorCode === "confirmation"
+    ? "Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau daftar ulang."
+    : errorCode === "workspace"
+      ? "Akun berhasil dikonfirmasi, tetapi workspace belum siap. Masuk untuk mencoba menyiapkannya kembali."
+      : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -27,26 +38,19 @@ export function AuthForm({ mode }: Props) {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const value = params.get("error");
-    if (value === "confirmation") setNotice("Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau daftar ulang.");
-    if (value === "workspace") setNotice("Akun berhasil dikonfirmasi, tetapi workspace belum siap. Masuk untuk mencoba menyiapkannya kembali.");
-  }, []);
-
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setMessage("");
     setPending(true);
     const supabase = createClient();
-    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
     try {
       if (isRegister) {
         if (fullName.trim().length < 2 || workspaceName.trim().length < 2) {
           setError("Nama dan nama workspace minimal 2 karakter.");
           return;
         }
+        const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
         const callback = new URL(`${window.location.origin}${basePath}/auth/callback/`);
         callback.searchParams.set("workspace", workspaceName.trim());
         callback.searchParams.set("slug", slugify(workspaceName));
@@ -81,7 +85,6 @@ export function AuthForm({ mode }: Props) {
         });
         if (bootstrapError) throw new Error("Login berhasil, tetapi workspace belum siap. Coba masuk kembali.");
         router.push("/app/");
-        return;
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Proses autentikasi gagal. Silakan coba lagi.");
