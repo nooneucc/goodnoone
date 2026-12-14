@@ -58,7 +58,9 @@ alter table public.workspace_members enable row level security;
 
 revoke all on public.profiles, public.workspaces, public.workspace_members from anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
-grant select, insert, update on public.workspaces to authenticated;
+grant select, insert on public.workspaces to authenticated;
+revoke update on public.workspaces from authenticated;
+grant update (name, slug, owner_user_id, deleted_at, purge_after, updated_at) on public.workspaces to authenticated;
 grant select, insert on public.workspace_members to authenticated;
 
 create policy profiles_select_self on public.profiles
