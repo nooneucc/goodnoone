@@ -22,7 +22,7 @@
 | Validation | Schema validation di server |
 | Jobs | PostgreSQL job table + scheduled worker untuk MVP |
 | RSVP | Tiga mode per undangan: public, guest_list, access_code |
-| Event model | Satu acara utama per undangan dengan banyak sesi/jadwal |
+| Event model | Satu acara utama per undangan dengan banyak sesi/jadwal dalam snapshot versi |
 | Slug | Slug dapat diganti; slug lama menjadi alias/redirect |
 | Workspace MVP | Satu owner aktif melalui UI; membership schema disiapkan |
 | Retention | Soft-delete oleh owner; purge data operasional maksimal 30 hari |
@@ -83,7 +83,7 @@ Template memiliki versi immutable. Ketika undangan dibuat:
 - schema versi tersebut digunakan untuk validasi dan rendering.
 - pembaruan template membuat versi baru dan tidak mengubah undangan lama.
 
-Perubahan konten undangan menghasilkan invitation_version. Publikasi menunjuk satu invitation_version tertentu. Halaman publik membaca versi tersebut sampai pemilik menerbitkan versi baru. Satu undangan merepresentasikan satu acara utama; beberapa agenda (misalnya akad dan resepsi) adalah sesi/jadwal di bawah acara yang sama.
+Perubahan konten undangan menghasilkan invitation_version. Publikasi menunjuk satu invitation_version tertentu. Halaman publik membaca versi tersebut sampai pemilik menerbitkan versi baru. Satu undangan merepresentasikan satu acara utama; beberapa agenda (misalnya akad dan resepsi) adalah sesi/jadwal di bawah acara yang sama dan disimpan dalam snapshot content.schedule.
 
 ## 7. Pemisahan lifecycle
 
