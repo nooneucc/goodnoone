@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AuthCallbackPage() {
-  const [status, setStatus] = useState("Memverifikasi tautan konfirmasi...");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -47,7 +46,7 @@ export default function AuthCallbackPage() {
     <section className="auth-panel">
       <p className="eyebrow">VERIFIKASI AKUN</p>
       <h1>{error ? "Belum selesai." : "Sebentar."}</h1>
-      <p className="auth-description">{error || status}</p>
+      <p className="auth-description">{error || "Memverifikasi tautan konfirmasi..."}</p>
       {error && <Link className="primary-link" href="/login/">Kembali ke login</Link>}
     </section>
   </main>;
