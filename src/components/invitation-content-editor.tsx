@@ -53,18 +53,18 @@ export function InvitationContentEditor({ invitationId, initialVersion, initialC
         setError(`Konten tidak sesuai struktur template: ${first?.instancePath || "/"} ${first?.message ?? ""}`);
         return;
       }
-      const { data, error: saveError } = await createClient().rpc("save_invitation_version", {
-        p_invitation_id: invitationId, p_expected_version: version, p_content_json: nextContent,
-        p_change_summary: summary.trim() || null,
+      const { data, error: saveError } = await createClient().functions.invoke("save-invitation-content", {
+        body: {
+          invitationId,
+          expectedVersion: version,
+          content: nextContent,
+          changeSummary: summary.trim() || null,
+        },
       });
-      if (saveError) {
-        if (saveError.code === "40001") throw new Error("Versi sudah berubah. Muat ulang halaman sebelum menyimpan lagi.");
-        if (saveError.code === "42501") throw new Error("Anda tidak memiliki izin mengubah undangan ini.");
-        throw new Error("Perubahan undangan belum dapat disimpan.");
-      }
-      const saved = Array.isArray(data) ? data[0] : data;
-      if (!saved?.version_id || !saved?.version_number) throw new Error("Respons penyimpanan tidak lengkap.");
-      setContent(nextContent); setVersion(saved.version_number); setSuccess(`Tersimpan sebagai versi ${saved.version_number}.`);
+      if (saveError) throw new Error(saveError.message || "Perubahan undangan belum dapat disimpan.");
+      const saved = data?.data;
+      if (!saved?.version || !saved?.versionId) throw new Error("Respons penyimpanan tidak lengkap.");
+      setContent(nextContent); setVersion(saved.version); setSuccess(`Tersimpan sebagai versi ${saved.version}.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Koneksi bermasalah. Periksa jaringan lalu coba lagi.");
     } finally { setSaving(false); }
