@@ -9,9 +9,16 @@ type Invitation = { id: string; workspace_id: string; title: string; publication
   event_starts_at: string | null; event_ends_at: string | null; timezone: string; current_version_id: string | null; };
 type Version = { id: string; version: number; content_json: InvitationContent; change_summary: string | null; created_at: string };
 
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+function getSearchSnapshot() { return window.location.search; }
+function getServerSearchSnapshot() { return ""; }
+
 export default function InvitationDetailPage() {
-  const [invitationId, setInvitationId] = useState("");
-  useEffect(() => { setInvitationId(new URLSearchParams(window.location.search).get("id") ?? ""); }, []);
+  const search = useSyncExternalStore(subscribeToLocation, getSearchSnapshot, getServerSearchSnapshot);
+  const invitationId = new URLSearchParams(search).get("id") ?? "";
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [currentVersion, setCurrentVersion] = useState<Version | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -27,7 +34,7 @@ export default function InvitationDetailPage() {
       }
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`); return; }
+      if (!user) { window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`); return; }
       const { data: item, error: invitationError } = await supabase.from("invitations")
         .select("id, workspace_id, title, publication_status, event_status, event_starts_at, event_ends_at, timezone, current_version_id, template_version_id")
         .eq("id", invitationId).is("deleted_at", null).maybeSingle();
