@@ -5,7 +5,7 @@ Status: Disepakati untuk migration pertama; belum diterapkan ke database.
 ## Kepemilikan workspace
 
 - `workspaces.owner_user_id` adalah satu-satunya sumber kebenaran owner.
-- `workspace_members` hanya menyimpan anggota dengan role `admin`, `editor`, atau `viewer`; role `owner` tidak diduplikasi.
+- `workspace_members` hanya menyimpan anggota dengan role `admin`, `editor`, atau `viewer`; role `owner` tidak diduplikasi. Bootstrap memberi owner role `editor`; hak owner berasal dari `workspaces.owner_user_id`, sehingga transfer tidak meninggalkan hak admin pada owner lama.
 - Deferred composite foreign key `(workspaces.id, owner_user_id) -> workspace_members(workspace_id, user_id)` memastikan setiap workspace yang commit selalu memiliki tepat satu owner yang juga merupakan anggota.
 - Owner tidak dapat dikeluarkan sebelum ownership dipindahkan. Transfer hanya dapat ditujukan ke anggota yang sudah ada dan dilakukan dalam satu transaksi.
 - Owner lama tetap menjadi anggota dengan role yang sudah dimilikinya setelah transfer; demosi/penghapusan keanggotaan dilakukan melalui operasi terpisah yang diaudit.
@@ -18,6 +18,7 @@ Status: Disepakati untuk migration pertama; belum diterapkan ke database.
 - Owner/admin dapat menambahkan anggota.
 - Perubahan role, penghapusan anggota, dan daftar anggota lengkap belum diekspos langsung; dibutuhkan jalur server/RPC yang memiliki authorization eksplisit dan menghindari policy RLS rekursif.
 - Tidak ada `service_role` key di browser.
+- Pengujian SQL otomatis dijalankan pada PostgreSQL 17 disposable melalui GitHub Actions, dengan Auth compatibility stub; ini memvalidasi SQL inti dan RLS, tetapi bukan pengganti pengujian penuh pada Supabase Auth/Storage/Realtime.
 
 ## Reservasi slug undangan
 
