@@ -229,7 +229,7 @@ end
 $$;
 reset role;
 
-do $
+do $$
 declare
   v_security_definer boolean;
 begin
@@ -240,6 +240,6 @@ begin
     raise exception 'Public RSVP function must not run as SECURITY DEFINER';
   end if;
 end
-$;
+$$;
 
 select 'public invitation and RSVP tests passed' as result;
