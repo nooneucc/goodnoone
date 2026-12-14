@@ -30,6 +30,9 @@ async function callbackOrigin() {
   if (process.env.NEXT_PUBLIC_SITE_URL) {
     return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   }
+  if (process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
 
   const requestHeaders = await headers();
@@ -50,6 +53,7 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Format email tidak valid." };
   if (password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
 
+  let shouldRedirect = false;
   try {
     const supabase = await createClient();
     const origin = await callbackOrigin();
@@ -70,14 +74,15 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
 
     if (data.session) {
       await bootstrapDefaultWorkspace(supabase, data.user.id, workspaceName, slug, fullName);
-      redirect("/app");
+      shouldRedirect = true;
+    } else {
+      return { message: "Akun berhasil didaftarkan. Periksa email untuk mengonfirmasi akun sebelum masuk." };
     }
-
-    return { message: "Akun berhasil didaftarkan. Periksa email untuk mengonfirmasi akun sebelum masuk." };
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) throw error;
+  } catch {
     return { error: "Pendaftaran gagal diselesaikan. Periksa konfigurasi Supabase Auth dan coba lagi." };
   }
+
+  if (shouldRedirect) redirect("/app");
 }
 
 export async function signIn(_previous: AuthState, formData: FormData): Promise<AuthState> {
