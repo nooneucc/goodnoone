@@ -26,7 +26,7 @@ The repository is a project site at `https://nooneucc.github.io/goodnoone/`.
 
 - Next.js exports to `out/` with `basePath=/goodnoone` and trailing slashes.
 - GitHub Actions builds and uploads the static artifact.
-- The deployment job publishes only from `main`; pull requests and the migration branch run validation/build checks only.
+- Pushes to `architecture/github-pages-migration` publish a test build; pushes to `main` publish the production build. Pull requests run validation/build checks only.
 - In **Settings → Pages**, the build and deployment source must be **GitHub Actions**.
 - The custom domain is intentionally deferred until the application is tested and stable.
 
@@ -35,7 +35,7 @@ The repository is a project site at `https://nooneucc.github.io/goodnoone/`.
 - Only the Supabase URL and publishable/anon key may be exposed to browser code.
 - Never expose service-role/secret keys, database passwords, or payment secrets to browser code or static artifacts.
 - Every business table in an exposed schema must have RLS and workspace authorization policies.
-- Public invitation routes must return an explicit safe projection, not private table rows.
+- Public invitation routes read only the published snapshot projection; RSVP writes are guarded by invoker permissions and RLS.
 - Database changes must be versioned as reviewed migrations.
 
 ## Current migration constraints
