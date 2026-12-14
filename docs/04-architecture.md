@@ -21,12 +21,17 @@
 | API | Next.js Route Handlers, /api/v1 |
 | Validation | Schema validation di server |
 | Jobs | PostgreSQL job table + scheduled worker untuk MVP |
+| RSVP | Tiga mode per undangan: public, guest_list, access_code |
+| Event model | Satu acara utama per undangan dengan banyak sesi/jadwal dalam snapshot versi |
+| Slug | Slug dapat diganti; slug lama menjadi alias/redirect |
+| Workspace MVP | Satu owner aktif melalui UI; membership schema disiapkan |
+| Retention | Soft-delete oleh owner; purge data operasional maksimal 30 hari |
 | Payment | Adapter provider; Midtrans fase komersial |
 | UI | Ditunda sampai domain dan core flow stabil |
 
 ## 2. Konteks sistem
 
-Pengguna mengakses aplikasi melalui browser. Next.js menangani halaman aplikasi dan API. Server memvalidasi sesi, membership workspace, input, dan business rules. Supabase menyediakan PostgreSQL, Auth, dan Storage. Vercel menjalankan aplikasi dan scheduled invocations. Halaman undangan publik mengambil proyeksi data yang telah dipublikasikan dan tidak membaca tabel privat secara langsung.
+Pengguna mengakses aplikasi melalui browser. Next.js menangani halaman aplikasi dan API. Server memvalidasi sesi, membership workspace, input, dan business rules. Supabase menyediakan PostgreSQL, Auth, dan Storage. Vercel menjalankan aplikasi dan scheduled invocations. Halaman undangan publik mengambil proyeksi data yang telah dipublikasikan dan tidak membaca tabel privat secara langsung. RSVP berjalan sesuai mode public, guest_list, atau access_code.
 
 ## 3. Diagram komponen
 
@@ -78,7 +83,7 @@ Template memiliki versi immutable. Ketika undangan dibuat:
 - schema versi tersebut digunakan untuk validasi dan rendering.
 - pembaruan template membuat versi baru dan tidak mengubah undangan lama.
 
-Perubahan konten undangan menghasilkan invitation_version. Publikasi menunjuk satu invitation_version tertentu. Halaman publik membaca versi tersebut sampai pemilik menerbitkan versi baru.
+Perubahan konten undangan menghasilkan invitation_version. Publikasi menunjuk satu invitation_version tertentu. Halaman publik membaca versi tersebut sampai pemilik menerbitkan versi baru. Satu undangan merepresentasikan satu acara utama; beberapa agenda (misalnya akad dan resepsi) adalah sesi/jadwal di bawah acara yang sama dan disimpan dalam snapshot content.schedule.
 
 ## 7. Pemisahan lifecycle
 
@@ -104,7 +109,10 @@ Editor mengirim perubahan dan expectedVersion. Server memeriksa workspace permis
 User meminta publish. Server memeriksa kelengkapan, hak akses, slug, dan versi yang hendak diterbitkan. Server membuat publication record yang menunjuk invitation_version. Endpoint publik hanya menampilkan safe public projection.
 
 ### RSVP
-Guest membuka publikasi aktif dan mengirim RSVP. Server memeriksa status publikasi, pengaturan RSVP, rate limit, input, dan deduplication. Data RSVP tidak diekspos ke visitor lain.
+Guest membuka publikasi aktif dan mengirim RSVP. Server memeriksa status publikasi, pengaturan RSVP, mode akses, rate limit, input, dan deduplication. Mode public menerima submission terbuka; guest_list memverifikasi tamu/token; access_code memverifikasi kode. Data RSVP tidak diekspos ke visitor lain.
+
+### Penggantian slug
+Owner dapat mengganti slug melalui use case khusus. Dalam satu transaksi, sistem menyimpan slug lama sebagai alias, memperbarui slug aktif, memperbarui seluruh alias lama agar langsung menunjuk slug terbaru, dan memastikan tidak ada konflik dengan slug/alias lain. Request ke slug lama diarahkan langsung ke slug terbaru tanpa rantai redirect. Unpublish tidak melepaskan reservasi slug.
 
 ## 9. Security architecture
 
@@ -153,7 +161,7 @@ Migration database tidak boleh dijalankan otomatis dari setiap request aplikasi.
 - Pantau error rate, latency, job failure, storage errors, dan webhook processing.
 - Jangan log token, password, secret, atau payload pribadi penuh.
 - Tetapkan backup/restore dan uji pemulihan sebelum peluncuran.
-- Tentukan kebijakan retensi data dan penghapusan akun.
+- Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner mengisi deleted_at dan purge_after; job terjadwal mempurge data operasional maksimal 30 hari sejak permintaan. Acara yang lewat tidak memicu penghapusan otomatis. Backup mengikuti retensi platform.
 - Gunakan alert untuk kegagalan job berulang dan error production.
 
 ## 13. Struktur repository target
@@ -197,15 +205,15 @@ goodnoone/
 
 Ini struktur target, bukan klaim bahwa aplikasi dan folder tersebut telah dibuat.
 
-## 14. Keputusan yang harus diselesaikan sebelum Fase 2
+## 14. Keputusan domain yang telah ditetapkan sebelum Fase 2
 
-1. Aturan RSVP: publik terbuka, kode akses, atau hanya daftar tamu.
-2. Model acara: satu undangan memiliki satu acara utama atau banyak sesi/jadwal.
-3. Slug: apakah dapat diganti setelah publikasi dan apakah slug lama diarahkan.
-4. Workspace: apakah kolaborasi anggota aktif di MVP atau hanya struktur disiapkan.
-5. Retensi: berapa lama data tamu/RSVP disimpan dan bagaimana penghapusan dilakukan.
-6. Domain publik: subpath satu domain dahulu atau subdomain khusus.
-7. Backup dan lingkungan staging: strategi yang tersedia sesuai paket Supabase/Vercel.
+1. RSVP: tiga mode per undangan, public, guest_list, access_code.
+2. Model acara: satu acara utama dengan banyak sesi/jadwal.
+3. Slug: boleh diganti; slug lama menjadi alias redirect dan tetap direservasi selama undangan aktif.
+4. Workspace: satu owner aktif melalui UI MVP; struktur membership disiapkan, kolaborasi UI ditunda.
+5. Retensi: data disimpan selama undangan/workspace aktif; owner dapat menghapus, soft-delete lalu purge operasional maksimal 30 hari. Tidak ada purge otomatis setelah tanggal acara; backup mengikuti retensi platform.
+6. Domain publik: keputusan domain/subpath final ditetapkan pada Tahap 2 sebelum konfigurasi routing production.
+7. Backup dan staging: diverifikasi terhadap paket dan kemampuan aktual Supabase/Vercel sebelum production; jangan mengasumsikan fitur/retensi paket.
 
 ## 15. Definition of Done arsitektur
 
@@ -215,4 +223,4 @@ Ini struktur target, bukan klaim bahwa aplikasi dan folder tersebut telah dibuat
 - Migration plan dapat dimulai dari database kosong.
 - Struktur modul dan tanggung jawab jelas.
 - Rencana test, deployment, observability, dan backup tersedia.
-- Semua keputusan terbuka di bagian 14 disetujui atau diberi default eksplisit sebelum coding inti.
+- Semua keputusan domain pada bagian 14 memiliki keputusan eksplisit; domain publik dan backup/staging diverifikasi pada Tahap 2 sebelum production.
