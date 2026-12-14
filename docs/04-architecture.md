@@ -112,7 +112,7 @@ User meminta publish. Server memeriksa kelengkapan, hak akses, slug, dan versi y
 Guest membuka publikasi aktif dan mengirim RSVP. Server memeriksa status publikasi, pengaturan RSVP, mode akses, rate limit, input, dan deduplication. Mode public menerima submission terbuka; guest_list memverifikasi tamu/token; access_code memverifikasi kode. Data RSVP tidak diekspos ke visitor lain.
 
 ### Penggantian slug
-Owner dapat mengganti slug melalui use case khusus. Dalam satu transaksi, sistem menyimpan slug lama sebagai alias, memperbarui slug aktif, dan memastikan tidak ada konflik dengan slug/alias lain. Request ke slug lama diarahkan ke slug terbaru. Unpublish tidak melepaskan reservasi slug.
+Owner dapat mengganti slug melalui use case khusus. Dalam satu transaksi, sistem menyimpan slug lama sebagai alias, memperbarui slug aktif, memperbarui seluruh alias lama agar langsung menunjuk slug terbaru, dan memastikan tidak ada konflik dengan slug/alias lain. Request ke slug lama diarahkan langsung ke slug terbaru tanpa rantai redirect. Unpublish tidak melepaskan reservasi slug.
 
 ## 9. Security architecture
 
@@ -161,7 +161,7 @@ Migration database tidak boleh dijalankan otomatis dari setiap request aplikasi.
 - Pantau error rate, latency, job failure, storage errors, dan webhook processing.
 - Jangan log token, password, secret, atau payload pribadi penuh.
 - Tetapkan backup/restore dan uji pemulihan sebelum peluncuran.
-- Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner memulai soft-delete dan purge data operasional maksimal 30 hari; acara yang lewat tidak memicu penghapusan otomatis. Backup mengikuti retensi platform.
+- Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner mengisi deleted_at dan purge_after; job terjadwal mempurge data operasional maksimal 30 hari sejak permintaan. Acara yang lewat tidak memicu penghapusan otomatis. Backup mengikuti retensi platform.
 - Gunakan alert untuk kegagalan job berulang dan error production.
 
 ## 13. Struktur repository target
