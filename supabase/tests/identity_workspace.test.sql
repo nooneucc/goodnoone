@@ -19,7 +19,7 @@ begin
   repeated_id := public.bootstrap_default_workspace('Ignored Second Name', 'ignored-second-slug');
 
   if first_id is distinct from repeated_id then
-    raise exception 'Bootstrap is not idempotent: returned different workspace IDs';
+    raise exception 'Bootstrap is not idempotent';
   end if;
 
   select count(*) into visible_count from public.workspaces;
@@ -27,10 +27,7 @@ begin
     raise exception 'User 1 should see exactly one workspace after bootstrap; saw %', visible_count;
   end if;
 
-  if not exists (
-    select 1 from public.profiles
-    where id = '11111111-1111-4111-8111-111111111111'
-  ) then
+  if not exists (select 1 from public.profiles where id = auth.uid()) then
     raise exception 'Bootstrap did not create the caller profile';
   end if;
 
@@ -39,7 +36,7 @@ begin
 end
 $$;
 
--- User 2 creates a separate workspace and must not see User 1's workspace yet.
+-- User 2 creates a separate workspace.
 set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 
 do $$
@@ -51,7 +48,7 @@ begin
 
   select count(*) into visible_count from public.workspaces;
   if visible_count <> 2 then
-    raise exception 'User 2 should see their own workspace and the one they were added to; saw %', visible_count;
+    raise exception 'User 2 should see two workspaces (member + owner); saw %', visible_count;
   end if;
 
   if not exists (
@@ -63,10 +60,21 @@ begin
 end
 $$;
 
--- Ownership transfer must be possible only for the current owner and only to
--- an existing member. The former owner must not retain an elevated role.
+-- User 1 must not see User 2's separate workspace.
 set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 
+do $$
+declare
+  visible_count integer;
+begin
+  select count(*) into visible_count from public.workspaces;
+  if visible_count <> 1 then
+    raise exception 'RLS leaked another user workspace; User 1 sees % rows', visible_count;
+  end if;
+end
+$$;
+
+-- Ownership transfer is limited to the current owner and an existing member.
 do $$
 declare
   v_workspace_id uuid;
@@ -78,7 +86,7 @@ begin
   where slug = 'workspace-one';
 
   perform public.transfer_workspace_ownership(
-    v_v_v_workspace_id,
+    v_workspace_id,
     '22222222-2222-4222-8222-222222222222'
   );
 
@@ -95,13 +103,12 @@ begin
     and user_id = '11111111-1111-4111-8111-111111111111';
 
   if former_owner_role <> 'editor' then
-    raise exception 'Former owner should retain only editor membership; got %', former_owner_role;
+    raise exception 'Former owner should retain editor membership; got %', former_owner_role;
   end if;
 end
 $$;
 
--- The new owner cannot transfer ownership to a non-member. The deferred FK
--- must reject the transaction when forced immediate.
+-- The new owner cannot transfer ownership to a non-member.
 set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 
 do $$
@@ -115,7 +122,7 @@ begin
 
   begin
     perform public.transfer_workspace_ownership(
-      v_v_v_v_v_v_v_v_workspace_id,
+      v_workspace_id,
       '33333333-3333-4333-8333-333333333333'
     );
     set constraints all immediate;
@@ -143,7 +150,7 @@ begin
 
   begin
     perform public.transfer_workspace_ownership(
-      v_v_v_v_v_v_v_v_workspace_id,
+      v_workspace_id,
       '33333333-3333-4333-8333-333333333333'
     );
   exception when insufficient_privilege then
@@ -158,8 +165,7 @@ $$;
 
 reset role;
 
--- The deferred owner-membership FK must also prevent deletion of the current
--- owner's membership, even when an elevated database role attempts it.
+-- Even an elevated role cannot delete the current owner's membership.
 do $$
 declare
   v_workspace_id uuid;
@@ -194,7 +200,7 @@ begin
   begin
     insert into public.workspaces (id, name, slug, owner_user_id)
     values (
-      new_v_v_v_v_v_v_v_workspace_id,
+      new_workspace_id,
       'Invalid Workspace',
       'invalid-workspace',
       '33333333-3333-4333-8333-333333333333'
