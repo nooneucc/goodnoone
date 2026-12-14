@@ -154,6 +154,7 @@ begin
     raise exception 'Duplicate RSVP for the same normalized email was accepted';
   end if;
 
+  v_alias_rejected := false;
   begin
     perform public.submit_invitation_rsvp(
       'rsvp-test-invitation', 'Alias Guest', 'alias@example.com', 'attending', 1, null
