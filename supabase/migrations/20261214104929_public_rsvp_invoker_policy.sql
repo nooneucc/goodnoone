@@ -117,6 +117,36 @@ create policy invitation_rsvps_insert_published_public on public.invitation_rsvp
     )
   );
 
+
+create or replace view public.published_invitations
+with (security_invoker = true)
+as
+select
+  sr.slug,
+  sr.route_kind,
+  sr.redirect_to,
+  i.id as invitation_id,
+  i.title,
+  i.event_starts_at,
+  i.event_ends_at,
+  i.timezone,
+  iv.content_json,
+  coalesce(s.rsvp_enabled and s.rsvp_mode = 'public', false) as rsvp_enabled,
+  s.public_fields_json,
+  ip.published_at
+from public.slug_registry sr
+join public.invitations i on i.id = sr.invitation_id
+join public.invitation_publications ip
+  on ip.invitation_id = i.id
+ and ip.is_current
+ and ip.unpublished_at is null
+join public.invitation_versions iv
+  on iv.invitation_id = ip.invitation_id
+ and iv.id = ip.invitation_version_id
+left join public.invitation_settings s on s.invitation_id = i.id
+where i.publication_status = 'published'
+  and i.deleted_at is null;
+
 create or replace function public.submit_invitation_rsvp(
   p_slug text,
   p_guest_name text,
