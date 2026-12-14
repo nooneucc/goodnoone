@@ -162,7 +162,7 @@ $$;
 
 -- Published invitation versions cannot be edited or deleted, even by an elevated role.
 reset role;
-do $
+do $$
 declare
   v_version_id uuid;
   rejected boolean := false;
@@ -184,7 +184,7 @@ begin
     raise exception 'Invitation version mutation was not blocked';
   end if;
 end
-$;
+$$;
 
 -- User 3 is a viewer: read is allowed, insert is denied.
 set role authenticated;
