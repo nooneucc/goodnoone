@@ -93,6 +93,7 @@ set role anon;
 do $$
 declare
   v_rsvp_id uuid;
+  v_invitation_id uuid;
   v_count integer;
   v_alias_rejected boolean := false;
   v_duplicate_rejected boolean := false;
@@ -114,6 +115,31 @@ begin
 
   if v_rsvp_id is null then
     raise exception 'Public RSVP RPC did not return a response id';
+  end if;
+
+  -- Direct inserts are permitted only through the same published/current/RLS gate.
+  select invitation_id into v_invitation_id
+  from public.published_invitations
+  where slug = 'rsvp-test-renamed' and route_kind = 'current';
+
+  insert into public.invitation_rsvps (
+    public_slug, invitation_id, guest_name, guest_email, attendance, guest_count
+  ) values (
+    'rsvp-test-renamed', v_invitation_id, 'Direct Guest', 'direct@example.com', 'attending', 1
+  );
+
+  begin
+    insert into public.invitation_rsvps (
+      public_slug, invitation_id, guest_name, guest_email, attendance, guest_count
+    ) values (
+      'rsvp-test-invitation', v_invitation_id, 'Alias Direct Guest', 'alias-direct@example.com', 'attending', 1
+    );
+  exception when insufficient_privilege then
+    v_alias_rejected := true;
+  end;
+
+  if not v_alias_rejected then
+    raise exception 'Anonymous direct insert through an alias slug was accepted';
   end if;
 
   begin
@@ -201,5 +227,18 @@ begin
 end
 $$;
 reset role;
+
+do $
+declare
+  v_security_definer boolean;
+begin
+  select prosecdef into v_security_definer
+  from pg_proc
+  where oid = 'public.submit_invitation_rsvp(text,text,text,text,integer,text)'::regprocedure;
+  if v_security_definer then
+    raise exception 'Public RSVP function must not run as SECURITY DEFINER';
+  end if;
+end
+$;
 
 select 'public invitation and RSVP tests passed' as result;
