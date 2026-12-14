@@ -44,3 +44,6 @@ Migration `20261214085726_identity_workspace_foundation.sql` menyiapkan profiles
 - User terautentikasi hanya dapat membaca event type aktif, template active, dan versi yang telah diterbitkan. Role client tidak memiliki hak tulis langsung.
 - Tidak ada template visual yang di-seed pada migration ini. Template pertama dibuat setelah sistem editor dan kontrak konten disepakati.
 - Thumbnail template ditunda sampai media/storage migration agar tidak membuat FK placeholder.
+
+
+Status migration katalog: `20261214091152_event_catalog_templates.sql` telah diterapkan ke project Supabase GOODNOONE. Kategori awal berjumlah 16; belum ada template visual yang dibuat.
