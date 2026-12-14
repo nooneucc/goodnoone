@@ -459,17 +459,69 @@ create trigger invitations_create_default_settings
   after insert on public.invitations
   for each row execute function private.create_default_invitation_settings();
 
+-- Preserve published template immutability while allowing FK creator attribution cleanup.
+create or replace function private.prevent_published_template_version_mutation()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if tg_op = 'DELETE' then
+    if old.published_at is not null then
+      raise exception 'Published template versions cannot be deleted'
+        using errcode = '55000';
+    end if;
+    return old;
+  end if;
+
+  if old.published_at is not null then
+    if old.created_by is not null
+      and new.created_by is null
+      and new.id = old.id
+      and new.template_id = old.template_id
+      and new.version = old.version
+      and new.schema_json = old.schema_json
+      and new.default_data_json = old.default_data_json
+      and new.theme_json = old.theme_json
+      and new.validation_json = old.validation_json
+      and new.published_at = old.published_at
+      and new.created_at = old.created_at then
+      return new;
+    end if;
+
+    raise exception 'Published template versions are immutable; create a new version'
+      using errcode = '55000';
+  end if;
+
+  return new;
+end;
+$;
+
 create or replace function private.prevent_invitation_version_mutation()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 begin
+  -- Permit only the FK's ON DELETE SET NULL cleanup for creator attribution.
+  if tg_op = 'UPDATE'
+    and old.created_by is not null
+    and new.created_by is null
+    and new.id = old.id
+    and new.invitation_id = old.invitation_id
+    and new.version = old.version
+    and new.content_json = old.content_json
+    and new.change_summary is not distinct from old.change_summary
+    and new.created_at = old.created_at then
+    return new;
+  end if;
+
   raise exception 'Invitation versions are immutable; create a new version'
     using errcode = '55000';
 end;
-$$;
+$;
 
 create trigger invitation_versions_immutable
   before update or delete on public.invitation_versions
@@ -480,8 +532,21 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 begin
+  -- Permit the FK's ON DELETE SET NULL cleanup for publisher attribution.
+  if old.published_by is not null
+    and new.published_by is null
+    and new.id = old.id
+    and new.invitation_id = old.invitation_id
+    and new.invitation_version_id = old.invitation_version_id
+    and new.published_at = old.published_at
+    and new.unpublished_at is not distinct from old.unpublished_at
+    and new.is_current = old.is_current
+    and new.created_at = old.created_at then
+    return new;
+  end if;
+
   if old.is_current
     and not new.is_current
     and old.unpublished_at is null
@@ -489,14 +554,15 @@ begin
     and new.invitation_id = old.invitation_id
     and new.invitation_version_id = old.invitation_version_id
     and new.published_at = old.published_at
-    and new.published_by is not distinct from old.published_by then
+    and new.published_by is not distinct from old.published_by
+    and new.created_at = old.created_at then
     return new;
   end if;
 
   raise exception 'Publication history is immutable except for one unpublish transition'
     using errcode = '55000';
 end;
-$$;
+$;
 
 create trigger invitation_publications_history_immutable
   before update on public.invitation_publications
@@ -541,7 +607,7 @@ end;
 $$;
 
 create trigger invitation_publications_sync_status
-  after insert or update on public.invitation_publications
+  after insert or update of is_current, unpublished_at on public.invitation_publications
   for each row execute function private.sync_invitation_publication_status();
 
 create or replace function private.validate_slug_alias_target()
