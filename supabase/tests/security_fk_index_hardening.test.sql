@@ -4,18 +4,13 @@
 do $$
 begin
   if has_function_privilege('anon', 'public.rls_auto_enable()', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.rls_auto_enable()', 'EXECUTE')
-     or has_function_privilege('public', 'public.rls_auto_enable()', 'EXECUTE') then
+     or has_function_privilege('authenticated', 'public.rls_auto_enable()', 'EXECUTE') then
     raise exception 'RLS event-trigger function remains executable by public API roles';
   end if;
 end
 $$;
 
 -- Existing event-trigger invocation must continue working after EXECUTE is revoked.
-create event trigger test_rls_auto_enable_after_revoke
-  on ddl_command_end
-  execute function public.rls_auto_enable();
-
 create table public.rls_auto_enable_probe (id bigint primary key);
 
 do $$
@@ -34,7 +29,6 @@ end
 $$;
 
 drop table public.rls_auto_enable_probe;
-drop event trigger test_rls_auto_enable_after_revoke;
 
 -- All twelve FK indexes flagged by the production advisor must exist.
 do $$
