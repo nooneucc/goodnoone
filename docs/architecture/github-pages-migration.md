@@ -9,8 +9,8 @@ Use GitHub Pages for the static frontend, GitHub Actions for build/test/deploy, 
 ## Hosting status
 
 - Repository metadata now reports `has_pages: true`; GitHub Pages has been enabled at repository level.
-- `.github/workflows/deploy-pages.yml` now builds the static export and uploads the `out/` artifact. Its deploy job is intentionally gated to `main`; migration-branch runs validate and build only.
-- The GitHub Pages system workflow reported a successful deployment for the migration branch. Public URL reachability still needs a browser smoke test.
+- `.github/workflows/deploy-pages.yml` builds the static export and uploads the `out/` artifact. It is configured to test-deploy from `architecture/github-pages-migration` and production-deploy from `main`; pull requests only validate/build.
+- A GitHub-generated legacy Pages workflow also reported success for the migration branch, but its log shows it uploaded the repository root (`.`), not the Next.js `out/` directory. This is not evidence that the static Next.js app is correctly published.
 - The static project path is configured as `/goodnoone`. Do not change Supabase Auth Site URL/redirect allowlist until the published URL is independently confirmed.
 
 ## Verified current-state constraints
@@ -47,7 +47,7 @@ These are not compatible with simply switching on `output: "export"`. GitHub Pag
 
 - Existing workflows: `.github/workflows/app-checks.yml` and `.github/workflows/identity-workspace-db-tests.yml`.
 - Existing app checks run lint, typecheck, and production build. The latest verified run on this branch passed lint, typecheck, and static build.
-- The Pages workflow also passed static build and artifact upload. Its deploy job remains gated to `main`.
+- The Pages workflow passed static build and artifact upload on the prior verified commit. The branch deployment condition was subsequently expanded to include the migration branch; the latest run must be rechecked after lint fixes.
 - The SQL migration/RLS CI suite passed on the latest migration-branch commit.
 - A Supabase Edge Function `save-invitation-content` has been added and deployed with JWT verification enabled. It performs template JSON Schema validation before calling the transactional version RPC.
 - The repository still has no committed npm lockfile; CI currently uses `npm install --no-package-lock`. This is a reproducibility debt to close before final release.
