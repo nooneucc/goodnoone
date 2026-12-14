@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";\nimport { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Workspace = { id: string; name: string; slug: string };
 type Invitation = { id: string; title: string; publication_status: string; event_starts_at: string | null; created_at: string };
 
 export default function WorkspacePage() {
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();\n  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [displayName, setDisplayName] = useState("");
