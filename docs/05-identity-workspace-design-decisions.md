@@ -9,7 +9,7 @@ Status: Disepakati untuk migration pertama; belum diterapkan ke database.
 - Deferred composite foreign key `(workspaces.id, owner_user_id) -> workspace_members(workspace_id, user_id)` memastikan setiap workspace yang commit selalu memiliki tepat satu owner yang juga merupakan anggota.
 - Owner tidak dapat dikeluarkan sebelum ownership dipindahkan. Transfer hanya dapat ditujukan ke anggota yang sudah ada dan dilakukan dalam satu transaksi.
 - Owner lama tetap menjadi anggota dengan role yang sudah dimilikinya setelah transfer; demosi/penghapusan keanggotaan dilakukan melalui operasi terpisah yang diaudit.
-- Bootstrap default workspace bersifat idempotent melalui `bootstrap_default_workspace`; satu default workspace per user dijamin oleh partial unique index.
+- Bootstrap default workspace bersifat idempotent melalui `bootstrap_default_workspace`; satu default workspace per owner dijamin oleh partial unique index. Saat workspace dipindahkan, flag `is_default` pada workspace tersebut direset agar tidak bertabrakan dengan default workspace milik owner baru. Kepemilikan tidak mensyaratkan setiap user selalu memiliki default workspace.
 - Fungsi bootstrap dan transfer menggunakan `SECURITY INVOKER`.
 - Dua helper authorization di schema `private` menggunakan `SECURITY DEFINER` secara terbatas untuk mencegah rekursi RLS. Keduanya memakai `search_path=''`, nama tabel fully-qualified, tanpa dynamic SQL, dan EXECUTE hanya diberikan kepada `authenticated`; schema `private` tidak diekspos sebagai API.
 
