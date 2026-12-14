@@ -13,7 +13,7 @@
 - ID resource menggunakan UUID.
 - Semua input divalidasi di server (misalnya Zod atau validator setara).
 - Operasi perubahan memerlukan autentikasi kecuali endpoint publik yang disebutkan.
-- Endpoint workspace memerlukan workspace membership dan permission.
+- Endpoint workspace memerlukan workspace membership dan permission. Pada MVP hanya owner yang diaktifkan melalui UI; endpoint pengelolaan anggota belum menjadi bagian alur MVP.
 - Gunakan pagination cursor/limit untuk daftar.
 - Gunakan Idempotency-Key untuk operasi yang berisiko diulang.
 - Jangan menerima role, owner_id, payment status, atau publication status sebagai otoritas dari client tanpa pemeriksaan policy/use case.
@@ -133,6 +133,7 @@ expectedVersion digunakan untuk optimistic concurrency. Jika versi telah berubah
 |---|---|---|---|
 | POST | /api/v1/invitations/:invitationId/publish | Owner/Editor sesuai policy | Validasi dan terbitkan versi tertentu |
 | POST | /api/v1/invitations/:invitationId/unpublish | Owner/Admin | Tarik dari publik |
+| POST | /api/v1/invitations/:invitationId/slug | Owner | Ganti slug secara eksplisit dan buat alias slug lama |
 | GET | /api/v1/public/invitations/:slug | Public | Baca proyeksi data publik |
 | GET | /api/v1/invitations/:invitationId/publication | Member | Status dan versi publikasi |
 
@@ -158,7 +159,7 @@ Server memeriksa membership, permission, status, hasil validasi, slug, dan versi
 | GET | /api/v1/invitations/:invitationId/rsvps | Member | Rekap RSVP privat |
 | PATCH | /api/v1/invitations/:invitationId/rsvps/:rsvpId | Member | Koreksi RSVP sesuai policy |
 
-Contoh RSVP:
+Contoh RSVP untuk mode public:
 ```json
 {
   "guestName": "Nama Tamu",
@@ -168,7 +169,7 @@ Contoh RSVP:
 }
 ```
 
-Endpoint publik harus memeriksa undangan published, RSVP enabled, batas guest_count, rate limit, dan idempotency/duplikasi. Jangan mengembalikan daftar RSVP melalui endpoint publik.
+Endpoint publik harus memeriksa undangan published, RSVP enabled, mode RSVP, batas guest_count, rate limit, dan idempotency/duplikasi. Mode public menerima submission tanpa guest identity; guest_list wajib memverifikasi guest/token; access_code wajib memverifikasi kode. Jangan mengembalikan daftar RSVP melalui endpoint publik.
 
 ### Media
 
@@ -179,6 +180,10 @@ Endpoint publik harus memeriksa undangan published, RSVP enabled, batas guest_co
 | DELETE | /api/v1/media/:assetId | Member dengan permission | Hapus asset jika tidak direferensikan |
 
 Strategi upload dapat memakai signed URL. Server memverifikasi path, ukuran, MIME type, dan ownership sebelum metadata disahkan.
+
+### Sesi/jadwal acara
+
+Satu invitation memiliki satu acara utama. Detail waktu/lokasi sesi disimpan sebagai daftar invitation_schedules dan dikelola sebagai bagian dari konten undangan melalui PATCH /api/v1/invitations/:invitationId/content. Setiap sesi memiliki id stabil, title, startsAt, endsAt opsional, timezone, location, dan sortOrder. Ini bukan model multi-event independen.
 
 ## 4. Kontrak event internal
 
@@ -214,7 +219,11 @@ MVP boleh menggunakan tabel PostgreSQL sebagai antrean sederhana dengan worker t
 
 Webhook harus memverifikasi signature/status ke provider sesuai dokumentasi resmi, mencatat event ID unik, memproses idempotent, dan memperbarui order serta entitlement dalam transaksi yang aman. Jangan pernah mengaktifkan entitlement dari query string redirect.
 
-## 7. Keamanan API
+## 7. Retensi dan penghapusan
+
+Penghapusan undangan/workspace oleh owner memulai soft-delete. Data tamu dan RSVP tidak dapat diakses publik/owner setelah masuk status penghapusan; purge data operasional ditargetkan selesai maksimal 30 hari. Penghapusan tidak dipicu otomatis oleh tanggal acara. Backup mengikuti siklus retensi platform dan tidak dijanjikan terhapus seketika.
+
+## 8. Keamanan API
 
 - Auth dan authorization diperiksa di server pada setiap request.
 - RLS menjadi lapisan pertahanan database, bukan pengganti authorization use case.
@@ -227,7 +236,7 @@ Webhook harus memverifikasi signature/status ke provider sesuai dokumentasi resm
 - Operasi state transition dilakukan melalui service khusus.
 - Semua endpoint memiliki unit/integration test untuk unauthorized, forbidden, invalid input, dan konflik versi.
 
-## 8. Struktur kode yang disarankan
+## 9. Struktur kode yang disarankan
 
 ```text
 src/
