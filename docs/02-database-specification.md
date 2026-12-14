@@ -1,6 +1,6 @@
 # GOODNOONE — Spesifikasi Database
 
-- Status: Draft baseline; wajib ditinjau sebelum migration SQL dibuat
+- Status: Baseline bertahap; migration identity/workspace 001 telah diterapkan, bagian domain berikutnya masih menunggu implementasi dan review.
 - Database: Supabase PostgreSQL
 - Schema aplikasi: public (dengan RLS)
 - Prinsip: workspace ownership, versioned templates, publication snapshot, provider-agnostic billing
@@ -167,4 +167,4 @@ Setiap migration harus dapat diterapkan berurutan pada database kosong dan diuji
 4. MVP hanya mengaktifkan satu owner per workspace; UI kolaborasi belum tersedia. Tabel membership/role tetap disiapkan.
 5. Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner menggunakan soft-delete, lalu purge data operasional maksimal 30 hari. Acara yang telah lewat tidak memicu purge otomatis. Backup mengikuti retensi backup tersendiri.
 
-Migration 001 telah disiapkan pada branch foundation/identity-workspace-migration untuk review dan belum diterapkan ke Supabase. Slug_registry akan dibuat pada migration publikasi berikutnya.
+Migration 001 untuk identity/workspace telah diterapkan ke Supabase GOODNOONE dan diuji pada PostgreSQL 17 disposable melalui GitHub Actions. Migration domain berikutnya tetap harus diuji sebelum diterapkan. Slug_registry akan dibuat pada migration publikasi berikutnya. Slug_registry akan dibuat pada migration publikasi berikutnya.
