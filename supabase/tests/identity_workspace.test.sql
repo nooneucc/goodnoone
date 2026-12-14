@@ -79,6 +79,7 @@ do $$
 declare
   v_workspace_id uuid;
   current_owner uuid;
+  transferred_is_default boolean;
   former_owner_role text;
 begin
   select id into v_workspace_id
@@ -95,6 +96,13 @@ begin
 
   if current_owner <> '22222222-2222-4222-8222-222222222222' then
     raise exception 'Ownership transfer did not update owner_user_id';
+  end if;
+
+  select is_default into transferred_is_default
+  from public.workspaces where id = v_workspace_id;
+
+  if transferred_is_default then
+    raise exception 'Transferred workspace must not take over the new owner default slot';
   end if;
 
   select role into former_owner_role
