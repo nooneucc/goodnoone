@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";\nimport { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type EventType = { id: string; code: string; name: string };
@@ -28,7 +28,7 @@ export default function NewInvitationPage() {
     async function load() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`); return; }
+      if (!user) { router.replace("/login/"); return; }
       const { data: workspace, error: workspaceError } = await supabase.from("workspaces").select("id")
         .eq("owner_user_id", user.id).eq("is_default", true).maybeSingle();
       if (workspaceError) throw workspaceError;
@@ -75,7 +75,7 @@ export default function NewInvitationPage() {
       if (createError) throw createError;
       const created = Array.isArray(data) ? data[0] : data;
       if (!created?.invitation_id) throw new Error("Respons pembuatan draft tidak lengkap.");
-      window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/app/invitations/?id=${created.invitation_id}`);
+      router.push(`/app/invitations/?id=${created.invitation_id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Undangan belum dapat dibuat.");
     } finally { setSubmitting(false); }
