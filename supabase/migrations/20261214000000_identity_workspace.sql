@@ -59,7 +59,7 @@ alter table public.workspace_members enable row level security;
 revoke all on public.profiles, public.workspaces, public.workspace_members from anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update on public.workspaces to authenticated;
-grant select, insert, update, delete on public.workspace_members to authenticated;
+grant select, insert on public.workspace_members to authenticated;
 
 create policy profiles_select_self on public.profiles
   for select to authenticated using (id = (select auth.uid()));
@@ -108,43 +108,9 @@ create policy workspace_members_insert_owner_or_admin on public.workspace_member
     )
   );
 
-create policy workspace_members_update_admin on public.workspace_members
-  for update to authenticated
-  using (
-    exists (
-      select 1 from public.workspace_members actor
-      where actor.workspace_id = workspace_members.workspace_id
-        and actor.user_id = (select auth.uid()) and actor.role = 'admin'
-    )
-    or exists (
-      select 1 from public.workspaces w
-      where w.id = workspace_members.workspace_id and w.owner_user_id = (select auth.uid())
-    )
-  )
-  with check (
-    exists (
-      select 1 from public.workspace_members actor
-      where actor.workspace_id = workspace_members.workspace_id
-        and actor.user_id = (select auth.uid()) and actor.role = 'admin'
-    )
-    or exists (
-      select 1 from public.workspaces w
-      where w.id = workspace_members.workspace_id and w.owner_user_id = (select auth.uid())
-    )
-  );
-
-create policy workspace_members_delete_admin on public.workspace_members
-  for delete to authenticated using (
-    exists (
-      select 1 from public.workspace_members actor
-      where actor.workspace_id = workspace_members.workspace_id
-        and actor.user_id = (select auth.uid()) and actor.role = 'admin'
-    )
-    or exists (
-      select 1 from public.workspaces w
-      where w.id = workspace_members.workspace_id and w.owner_user_id = (select auth.uid())
-    )
-  );
+-- Membership role changes and removals are intentionally not exposed directly in this
+-- foundation migration. Add narrowly scoped, audited operations after the admin
+-- member-directory access path is designed and tested.
 
 create or replace function public.bootstrap_default_workspace(p_name text, p_slug text)
 returns uuid
