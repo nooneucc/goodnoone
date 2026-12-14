@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
-import Ajv2020 from "npm:ajv@8.17.1/dist/2020.js";
-import addFormats from "npm:ajv-formats@3.0.1";
+import * as Ajv2020Module from "npm:ajv@8.17.1/dist/2020.js";
+import * as addFormatsModule from "npm:ajv-formats@3.0.1";
+
+const Ajv2020 = Ajv2020Module.default;
+const addFormats = addFormatsModule.default;
 
 const allowedOrigins = new Set([
   "https://nooneucc.github.io",
@@ -105,7 +108,7 @@ Deno.serve(async (request: Request) => {
     addFormats(ajv);
     const validate = ajv.compile(templateVersion.schema_json);
     if (!validate(body.content)) {
-      const details = (validate.errors ?? []).slice(0, 10).map((item) => ({
+      const details = (validate.errors ?? []).slice(0, 10).map((item: { instancePath: string; message?: string }) => ({
         path: item.instancePath || "/",
         message: item.message ?? "Nilai tidak sesuai skema.",
       }));
