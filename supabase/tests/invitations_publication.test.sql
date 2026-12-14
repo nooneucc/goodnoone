@@ -137,11 +137,11 @@ begin
 
   -- A slug alias cannot point to another alias.
   begin
-    update public.slug_registry
-    set redirect_to = 'wedding-main'
-    where slug = 'wedding-old-alias'
-      and invitation_id = v_invitation_id;
-    set constraints all immediate;
+    insert into public.slug_registry (
+      slug, invitation_id, route_kind, redirect_to, created_by
+    ) values (
+      'wedding-alias-chain', v_invitation_id, 'alias', 'wedding-old-alias', auth.uid()
+    );
     raise exception 'Alias chain was unexpectedly accepted';
   exception when check_violation then
     null;
