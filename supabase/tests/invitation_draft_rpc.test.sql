@@ -79,8 +79,6 @@ begin
     raise exception 'New invitation is not in draft state';
   end if;
 
-  -- A second user outside the workspace cannot create drafts in it.
-  set local role authenticated;
 end
 $$;
 
