@@ -217,12 +217,10 @@ Ini struktur target, bukan klaim bahwa aplikasi dan folder tersebut telah dibuat
 
 ## 15. Definition of Done arsitektur
 
-## 15. Definition of Done arsitektur
-
 - Keputusan arsitektur tercatat dan konsisten dengan requirement.
 - Database spec dan API contract tidak saling bertentangan.
 - Threat model dasar dan ownership policy ditentukan.
 - Migration plan dapat dimulai dari database kosong.
 - Struktur modul dan tanggung jawab jelas.
 - Rencana test, deployment, observability, dan backup tersedia.
-- Semua keputusan terbuka di bagian 14 disetujui atau diberi default eksplisit sebelum coding inti.
+- Semua keputusan domain pada bagian 14 memiliki keputusan eksplisit; domain publik dan backup/staging diverifikasi pada Tahap 2 sebelum production.
