@@ -289,6 +289,7 @@ create policy invitation_rsvps_select_workspace_member on public.invitation_rsvp
       join public.workspace_members wm on wm.workspace_id = i.workspace_id
       where i.id = invitation_rsvps.invitation_id
         and wm.user_id = (select auth.uid())
+        and wm.role in ('admin', 'editor')
     )
   );
 
@@ -324,7 +325,7 @@ begin
     or v_guest_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'A valid guest email is required' using errcode = '22023';
   end if;
-  if p_attendance not in ('attending', 'not_attending', 'maybe') then
+  if p_attendance is null or p_attendance not in ('attending', 'not_attending', 'maybe') then
     raise exception 'Attendance value is invalid' using errcode = '22023';
   end if;
   if p_attendance = 'not_attending' then
