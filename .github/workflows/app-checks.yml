@@ -30,6 +30,9 @@ jobs:
       - name: Type check Edge Functions
         run: deno check --config supabase/functions/deno.json supabase/functions/save-invitation-content/index.ts
 
+      - name: Test Edge Function AJV runtime
+        run: deno test --config supabase/functions/deno.json supabase/functions/save-invitation-content/ajv_smoke_test.ts
+
       - name: Lint
         run: npm run lint
       - name: Type check
