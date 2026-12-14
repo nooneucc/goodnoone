@@ -69,21 +69,21 @@ set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 
 do $$
 declare
-  workspace_id uuid;
+  v_workspace_id uuid;
   current_owner uuid;
   former_owner_role text;
 begin
-  select id into workspace_id
+  select id into v_workspace_id
   from public.workspaces
   where slug = 'workspace-one';
 
   perform public.transfer_workspace_ownership(
-    workspace_id,
+    v_v_v_workspace_id,
     '22222222-2222-4222-8222-222222222222'
   );
 
   select owner_user_id into current_owner
-  from public.workspaces where id = workspace_id;
+  from public.workspaces where id = v_workspace_id;
 
   if current_owner <> '22222222-2222-4222-8222-222222222222' then
     raise exception 'Ownership transfer did not update owner_user_id';
@@ -91,7 +91,7 @@ begin
 
   select role into former_owner_role
   from public.workspace_members
-  where workspace_id = workspace_id
+  where workspace_id = v_workspace_id
     and user_id = '11111111-1111-4111-8111-111111111111';
 
   if former_owner_role <> 'editor' then
@@ -106,16 +106,16 @@ set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 
 do $$
 declare
-  workspace_id uuid;
+  v_workspace_id uuid;
   rejected boolean := false;
 begin
-  select id into workspace_id
+  select id into v_workspace_id
   from public.workspaces
   where slug = 'workspace-one';
 
   begin
     perform public.transfer_workspace_ownership(
-      workspace_id,
+      v_v_v_v_v_v_v_v_workspace_id,
       '33333333-3333-4333-8333-333333333333'
     );
     set constraints all immediate;
@@ -134,16 +134,16 @@ set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 
 do $$
 declare
-  workspace_id uuid;
+  v_workspace_id uuid;
   rejected boolean := false;
 begin
-  select id into workspace_id
+  select id into v_workspace_id
   from public.workspaces
   where slug = 'workspace-one';
 
   begin
     perform public.transfer_workspace_ownership(
-      workspace_id,
+      v_v_v_v_v_v_v_v_workspace_id,
       '33333333-3333-4333-8333-333333333333'
     );
   exception when insufficient_privilege then
@@ -162,16 +162,16 @@ reset role;
 -- owner's membership, even when an elevated database role attempts it.
 do $$
 declare
-  workspace_id uuid;
+  v_workspace_id uuid;
   rejected boolean := false;
 begin
-  select id into workspace_id
+  select id into v_workspace_id
   from public.workspaces
   where slug = 'workspace-one';
 
   begin
     delete from public.workspace_members
-    where workspace_id = workspace_id
+    where workspace_id = v_workspace_id
       and user_id = '22222222-2222-4222-8222-222222222222';
 
     set constraints all immediate;
@@ -194,7 +194,7 @@ begin
   begin
     insert into public.workspaces (id, name, slug, owner_user_id)
     values (
-      new_workspace_id,
+      new_v_v_v_v_v_v_v_workspace_id,
       'Invalid Workspace',
       'invalid-workspace',
       '33333333-3333-4333-8333-333333333333'
