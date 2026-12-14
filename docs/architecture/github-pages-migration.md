@@ -22,7 +22,7 @@ The current foundation branch is a Next.js 16.5.1 App Router application with se
 - Workspace, draft creation, invitation detail and version history now load through the browser client and RLS/RPC. Invitation detail uses a static query route (`/app/invitations/?id=...`) because GitHub Pages cannot generate arbitrary dynamic IDs.
 - `next.config.ts` now uses `output: "export"`, `trailingSlash: true`, `basePath=/goodnoone`, and unoptimized static images.
 - `package.json` build script is `npm run lint && next build`.
-- Root repository listing did not show a committed npm lockfile. Current CI uses `npm install --no-package-lock`, which is not a reproducible dependency installation contract for deployment.
+- A committed `package-lock.json` now pins the complete dependency tree; CI uses `npm ci` for reproducible installs.
 
 These are not compatible with simply switching on `output: "export"`. GitHub Pages cannot execute Next.js server components, middleware/proxy, server actions, or API route handlers.
 
@@ -50,7 +50,7 @@ These are not compatible with simply switching on `output: "export"`. GitHub Pag
 - The Pages workflow passed static build and artifact upload on the prior verified commit. The branch deployment condition was subsequently expanded to include the migration branch; the latest run must be rechecked after lint fixes.
 - The SQL migration/RLS CI suite passed on the latest migration-branch commit.
 - A Supabase Edge Function `save-invitation-content` has been added and deployed with JWT verification enabled. It performs template JSON Schema validation before calling the transactional version RPC.
-- The repository still has no committed npm lockfile; CI currently uses `npm install --no-package-lock`. This is a reproducibility debt to close before final release.
+- The committed npm lockfile and `npm ci` now provide reproducible dependency installation.
 
 ## Target architecture
 
@@ -127,3 +127,10 @@ The invitation version schema check must remain inside the deployed Edge Functio
 - Important: the GitHub-generated `pages build and deployment` workflow is still building from the repository root (`path: .`), not from Next.js `out/`. Therefore its successful deployment does not by itself prove the Next.js application artifact is live. The repository Pages source must be set to **GitHub Actions** in Settings → Pages, and the custom workflow's deployment job must complete successfully before claiming the static app is published.
 - Supabase Auth Site URL and redirect allowlist still require updating to the confirmed Pages callback URL. The current connector does not expose the Auth URL configuration controls, so this setting cannot be changed from the available project tools.
 - Live signup/email-confirmation/login/editor/public-RSVP browser tests remain outstanding. Do not merge PR #13 or declare production launch complete until those checks pass.
+
+
+### Reproducibility and migration history
+
+- Added and committed `package-lock.json` (generated from the pinned package versions); both application checks and Pages builds now use `npm ci`.
+- Reconciled the nine local migration filenames with the nine migration versions already recorded by the remote Supabase project. The disposable PostgreSQL workflow now applies the files in that exact order, avoiding duplicate reapplication or migration-history drift during future CLI deployments.
+- The remote project reports all nine migrations applied, including `public_rsvp_invoker_policy`; the database security checks confirm anonymous RSVP submission is allowed while anonymous RSVP row reads and invitation publication are denied.
