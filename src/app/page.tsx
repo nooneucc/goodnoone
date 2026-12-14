@@ -1,15 +1,22 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
-    <main className="shell">
-      <p className="eyebrow">GOODNOONE / FOUNDATION</p>
-      <h1>Pondasi aplikasi sudah tersedia.</h1>
-      <p className="description">Kerangka Next.js dan TypeScript telah disiapkan. Modul produk akan dibangun bertahap setelah konfigurasi lingkungan dan database diverifikasi.</p>
-      <ul className="status-list" aria-label="Status pondasi">
-        <li><span>Application</span><strong>Next.js + TypeScript</strong></li>
-        <li><span>Database &amp; Auth</span><strong>Supabase — menunggu konfigurasi</strong></li>
-        <li><span>Hosting</span><strong>Vercel</strong></li>
-        <li><span>Product modules</span><strong>Belum diaktifkan</strong></li>
-      </ul>
+    <main className="shell landing-shell">
+      <header className="landing-header">
+        <Link className="brand" href="/">GOODNOONE<span>®</span></Link>
+        <nav aria-label="Navigasi akun">
+          <Link href="/login">Masuk</Link>
+          <Link className="nav-cta" href="/register">Buat akun</Link>
+        </nav>
+      </header>
+      <section className="landing-hero">
+        <p className="eyebrow">DIGITAL INVITATION PLATFORM</p>
+        <h1>Semua acara.<br />Satu ruang kerja.</h1>
+        <p className="description">Kelola undangan digital untuk berbagai jenis acara dalam satu workspace. Fondasi akun dan workspace GOODNOONE kini sudah terhubung.</p>
+        <Link className="primary-link" href="/register">Mulai sekarang <span aria-hidden="true">↗</span></Link>
+      </section>
+      <footer className="landing-footer">GOODNOONE · PLATFORM FOUNDATION</footer>
     </main>
   );
 }
