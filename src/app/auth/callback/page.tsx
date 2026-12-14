@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AuthCallbackPage() {
+  const router = useRouter();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -32,14 +34,11 @@ export default function AuthCallbackPage() {
         const { error: profileError } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
         if (profileError) throw new Error("Akun dan workspace sudah aktif, tetapi nama profil belum tersimpan.");
       }
-      if (active) {
-        const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-        window.location.replace(`${basePath}/app/`);
-      }
+      if (active) router.replace("/app/");
     }
     complete().catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Konfirmasi gagal."); });
     return () => { active = false; };
-  }, []);
+  }, [router]);
 
   return <main className="auth-shell">
     <Link className="brand" href="/">GOODNOONE<span>®</span></Link>
