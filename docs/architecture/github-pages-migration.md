@@ -1,6 +1,6 @@
 # GitHub Pages migration assessment
 
-Status: Phase A complete; browser-auth and static-route migration implemented; GitHub Pages static build verified. Public publication/RSVP and final production cutover remain open. Work remains isolated on `architecture/github-pages-migration`.
+Status: Static browser-auth and route migration implemented; public invitation/RSVP foundations implemented; static build and database CI pass. Final Pages source configuration, Auth redirect allowlist, live browser smoke tests, and production cutover remain open. Work remains isolated on `architecture/github-pages-migration`.
 
 ## Decision
 
@@ -113,3 +113,17 @@ These are not compatible with simply switching on `output: "export"`. GitHub Pag
 ### Security note
 
 The invitation version schema check must remain inside the deployed Edge Function; the browser-side AJV check is only for immediate user feedback. Do not replace the Edge Function call with a direct browser RPC call. The function currently allows the default GitHub Pages origin and localhost; update the allowlist when a custom domain is selected.
+
+## Latest verification update — 2026-12-14
+
+- The static-export build, lint, TypeScript checks, Edge Function Deno type check, and AJV runtime smoke test passed in GitHub Actions.
+- The SQL CI suite passed for the current branch, including the public invitation/RSVP migration and the invoker/RLS hardening migration.
+- Public invitation rendering now reads the immutable published version through `published_invitations`; the public projection is a `security_invoker` view.
+- RSVP submissions now use a `SECURITY INVOKER` function and RLS-guarded insert path. Anonymous users can submit but cannot read RSVP rows or publish invitations. Supabase security advisors returned no findings after applying the hardening migration.
+- `save-invitation-content` is deployed with JWT verification enabled; it validates the content against the template JSON Schema before calling the versioning RPC.
+- Signup now stores the full name and workspace bootstrap details in Supabase signup metadata instead of putting those values in the email callback URL. The callback still accepts the old query parameters for already-issued confirmation links.
+- A missing invitation ID now renders a clear editor error instead of remaining in a loading state.
+- The custom Pages workflow now permits test deployment from the migration branch and production deployment from `main`. Pull requests still do not deploy.
+- Important: the GitHub-generated `pages build and deployment` workflow is still building from the repository root (`path: .`), not from Next.js `out/`. Therefore its successful deployment does not by itself prove the Next.js application artifact is live. The repository Pages source must be set to **GitHub Actions** in Settings → Pages, and the custom workflow's deployment job must complete successfully before claiming the static app is published.
+- Supabase Auth Site URL and redirect allowlist still require updating to the confirmed Pages callback URL. The current connector does not expose the Auth URL configuration controls, so this setting cannot be changed from the available project tools.
+- Live signup/email-confirmation/login/editor/public-RSVP browser tests remain outstanding. Do not merge PR #13 or declare production launch complete until those checks pass.
