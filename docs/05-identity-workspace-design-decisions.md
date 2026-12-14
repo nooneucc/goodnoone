@@ -32,4 +32,4 @@ Status: Migration 001 telah diterapkan ke project Supabase GOODNOONE dan diverif
 
 ## Batas implementasi
 
-Migration `20261214000000_identity_workspace.sql` menyiapkan profiles, workspaces, workspace_members, RLS, bootstrap default workspace, dan transfer ownership. Migration ini telah dijalankan pada project Supabase GOODNOONE. Tabel dibuat kosong; tidak ada data pengguna yang dimigrasikan. `slug_registry` akan dibuat pada migration publikasi setelah tabel invitations tersedia. `slug_registry` akan dibuat pada migration publikasi setelah tabel invitations tersedia.
+Migration `20261214085726_identity_workspace_foundation.sql` menyiapkan profiles, workspaces, workspace_members, RLS, bootstrap default workspace, dan transfer ownership. Migration ini telah dijalankan pada project Supabase GOODNOONE. Tabel dibuat kosong; tidak ada data pengguna yang dimigrasikan. `slug_registry` akan dibuat pada migration publikasi setelah tabel invitations tersedia.
