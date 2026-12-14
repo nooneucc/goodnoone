@@ -58,6 +58,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://twpidqyvwjojvfsoxxmd.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_c63zR4gHXsvL_PJJTC24TQ_WeK7Xpdj
 
+      - name: Disable Jekyll processing for Next.js assets
+        run: touch out/.nojekyll
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
