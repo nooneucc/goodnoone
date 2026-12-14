@@ -2,8 +2,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import * as Ajv2020Module from "npm:ajv@8.17.1/dist/2020.js";
 import * as addFormatsModule from "npm:ajv-formats@3.0.1";
 
-const Ajv2020 = Ajv2020Module.default;
-const addFormats = addFormatsModule.default;
+type AjvConstructor = new (options: { allErrors: boolean; strict: boolean; validateFormats: boolean }) => {
+  compile(schema: unknown): ((value: unknown) => boolean) & { errors?: Array<{ instancePath: string; message?: string }> };
+};
+const Ajv2020 = (Ajv2020Module as unknown as { default: AjvConstructor }).default;
+const addFormats = (addFormatsModule as unknown as { default: (ajv: unknown) => void }).default;
 
 const allowedOrigins = new Set([
   "https://nooneucc.github.io",
