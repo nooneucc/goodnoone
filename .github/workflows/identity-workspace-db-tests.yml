@@ -7,6 +7,7 @@ on:
       - foundation/event-catalog-templates
       - foundation/invitations-publication
       - feature/invitation-draft-api
+      - feature/starter-template-catalog
   pull_request:
     branches:
       - main
@@ -72,3 +73,9 @@ jobs:
 
       - name: Test atomic invitation draft creation and permissions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_draft_rpc.test.sql
+
+      - name: Apply starter template catalog
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214101500_starter_template_catalog.sql
+
+      - name: Test starter template catalog and publication state
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/starter_template_catalog.test.sql
