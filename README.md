@@ -40,3 +40,5 @@ Before testing registration with email confirmation:
 5. If a custom confirmation email template constructs the confirmation URL manually, use `{{ .RedirectTo }}` where appropriate so the requested callback URL is preserved.
 
 The application uses the PKCE email-confirmation callback at `/auth/callback`. The callback exchanges the one-time code for a session and creates the user's default workspace through the RLS-protected `bootstrap_default_workspace` RPC. The browser never receives a service-role key.
+
+Preview environment variables for the identity branch are configured in Vercel using the existing Supabase project URL and publishable key. No service-role key is exposed or required by the browser.
