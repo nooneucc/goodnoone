@@ -133,7 +133,7 @@ reset role;
 
 -- Anonymous clients receive no table privileges.
 set role anon;
-do $
+do $$
 declare
   rejected boolean := false;
 begin
@@ -147,7 +147,7 @@ begin
     raise exception 'Anonymous role unexpectedly accessed event catalog';
   end if;
 end
-$;
+$$;
 reset role;
 
 select 'event_catalog_templates tests passed' as result;
