@@ -206,7 +206,9 @@ begin
   end if;
 
   update public.workspaces
-  set owner_user_id = p_new_owner_user_id, updated_at = now()
+  set owner_user_id = p_new_owner_user_id,
+      is_default = false,
+      updated_at = now()
   where id = p_workspace_id and owner_user_id = auth.uid();
 
   if not found then
