@@ -32,6 +32,19 @@ begin
     'Pernikahan Contoh', auth.uid()
   ) returning id into v_invitation_id;
 
+  -- Event type must match the selected template.
+  begin
+    insert into public.invitations (
+      workspace_id, event_type_id, template_id, template_version_id, title, created_by
+    )
+    select v_workspace_id, et.id, v_template_id, v_template_version_id,
+      'Wrong Event Type', auth.uid()
+    from public.event_types et where et.code = 'birthday';
+    raise exception 'Mismatched template event type was unexpectedly accepted';
+  exception when check_violation then
+    null;
+  end;
+
   if not exists (
     select 1 from public.invitation_settings
     where invitation_id = v_invitation_id
@@ -94,6 +107,15 @@ begin
     raise exception 'Existing aliases were not rewritten directly to the latest current slug';
   end if;
 
+  -- Slugs are globally unique, including the current route.
+  begin
+    insert into public.slug_registry (slug, invitation_id, route_kind, created_by)
+    values ('wedding-main-new', v_invitation_id, 'current', auth.uid());
+    raise exception 'Duplicate slug was unexpectedly accepted';
+  exception when unique_violation then
+    null;
+  end;
+
   -- A slug alias cannot point to another alias.
   begin
     update public.slug_registry
@@ -138,8 +160,9 @@ begin
 end
 $$;
 
--- Published invitation versions cannot be edited or deleted.
-do $$
+-- Published invitation versions cannot be edited or deleted, even by an elevated role.
+reset role;
+do $
 declare
   v_version_id uuid;
   rejected boolean := false;
@@ -161,9 +184,10 @@ begin
     raise exception 'Invitation version mutation was not blocked';
   end if;
 end
-$$;
+$;
 
 -- User 3 is a viewer: read is allowed, insert is denied.
+set role authenticated;
 set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
 
 do $$
