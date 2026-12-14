@@ -128,7 +128,7 @@ Slug aktif dan alias lama direservasi oleh primary key global slug_registry.slug
 
 - profiles: user membaca/mengubah profile sendiri; akses admin terpisah.
 - workspaces: anggota dapat membaca; hanya owner/admin dapat mengubah sesuai kebijakan.
-- workspace_members: policy dasar migration 001 hanya mengizinkan user membaca baris membership miliknya sendiri untuk menghindari RLS rekursif. Daftar anggota untuk owner/admin disediakan melalui jalur server/RPC yang ditinjau terpisah. Owner/admin mengelola membership; FK owner mencegah penghapusan owner sebelum transfer.
+- workspace_members: policy dasar migration 001 hanya mengizinkan user membaca baris membership miliknya sendiri untuk menghindari RLS rekursif. Daftar anggota, perubahan role, dan penghapusan membership belum diekspos melalui akses tabel langsung; operasi tersebut memerlukan jalur server/RPC terotorisasi yang akan dirancang dan diuji terpisah. Insert anggota dibatasi untuk owner/admin. FK owner mencegah penghapusan owner sebelum transfer.
 - templates/event_types: read-only untuk user; mutasi hanya jalur admin server.
 - invitations, versions, settings, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
 - automation_jobs, notification_logs, audit_logs: tidak dapat diakses publik; operasi melalui server-side.
