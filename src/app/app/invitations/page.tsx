@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { InvitationContentEditor, type InvitationContent } from "@/components/invitation-content-editor";
 
@@ -11,8 +10,8 @@ type Invitation = { id: string; workspace_id: string; title: string; publication
 type Version = { id: string; version: number; content_json: InvitationContent; change_summary: string | null; created_at: string };
 
 export default function InvitationDetailPage() {
-  const params = useSearchParams();
-  const invitationId = params.get("id") ?? "";
+  const [invitationId, setInvitationId] = useState("");
+  useEffect(() => { setInvitationId(new URLSearchParams(window.location.search).get("id") ?? ""); }, []);
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [currentVersion, setCurrentVersion] = useState<Version | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
