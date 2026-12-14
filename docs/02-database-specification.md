@@ -48,7 +48,6 @@ Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, r
 | invitation_versions | id, invitation_id, version, content_json, change_summary, created_by, created_at | UNIQUE(invitation_id,version); snapshot immutable |
 | invitation_publications | id, invitation_id, invitation_version_id, slug, published_at, unpublished_at, published_by, is_current | publikasi menunjuk versi spesifik; slug aktif unik |
 | invitation_slug_aliases | id, invitation_id, old_slug, new_slug, created_at, created_by | UNIQUE(old_slug); alias mengarah ke slug terbaru dan tidak boleh direbut undangan lain |
-| invitation_schedules | id, invitation_id, title, starts_at, ends_at, timezone, location_json, sort_order, created_at, updated_at | beberapa sesi dalam satu acara utama; urutan eksplisit; ends_at > starts_at bila diisi |
 | invitation_settings | invitation_id PK, rsvp_enabled, rsvp_mode, rsvp_access_code_hash nullable, public_fields_json, settings_json, updated_at | rsvp_mode: public/guest_list/access_code; access code hanya hash; pengaturan tervalidasi server-side |
 
 Catatan: invitation_versions menyimpan konten undangan yang sudah divalidasi. invitation_publications adalah jejak versi yang pernah dipublikasikan. Data publik harus dibentuk melalui query/view/function server yang hanya mengeluarkan field publik. Jangan membuka tabel privat langsung ke anon role.
@@ -97,7 +96,7 @@ Semua nilai uang menggunakan integer minor units dan currency ISO 4217. Midtrans
 - template_versions 1—N invitations.
 - invitations 1—N invitation_versions.
 - invitations 1—N invitation_publications.
-- invitations 1—N invitation_schedules dan invitation_slug_aliases.
+- invitations 1—N invitation_slug_aliases. Sesi/jadwal disimpan di snapshot content_json agar versi undangan tetap atomik.
 - invitations 1—N guests dan rsvps.
 - workspaces 1—N media_assets.
 - invitations 1—N media_assets.
@@ -129,7 +128,7 @@ Slug aktif dan alias lama sama-sama direservasi secara global. Penggantian slug 
 - workspaces: anggota dapat membaca; hanya owner/admin dapat mengubah sesuai kebijakan.
 - workspace_members: anggota dapat melihat daftar anggota; hanya owner/admin mengelola.
 - templates/event_types: read-only untuk user; mutasi hanya jalur admin server.
-- invitations, versions, settings, schedules, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
+- invitations, versions, settings, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
 - automation_jobs, notification_logs, audit_logs: tidak dapat diakses publik; operasi melalui server-side.
 - billing tables: akses terbatas pada workspace terkait; perubahan status pembayaran hanya server-side.
 - public anonymous: tidak diberi SELECT langsung pada tabel privat. Gunakan endpoint server atau fungsi terkontrol untuk halaman publik dan RSVP.
@@ -149,7 +148,7 @@ Untuk UPDATE policies, sertakan USING dan WITH CHECK yang tepat. Pastikan SELECT
 
 1. Migration 001: extension/utility yang diperlukan, enums/checks, profiles, workspaces, workspace_members; termasuk soft-delete fields dan constraint satu owner aktif.
 2. Migration 002: event_types, templates, template_versions.
-3. Migration 003: invitations, invitation_versions, invitation_publications, invitation_slug_aliases, invitation_schedules, invitation_settings.
+3. Migration 003: invitations, invitation_versions, invitation_publications, invitation_slug_aliases, invitation_settings.
 4. Migration 004: guests, rsvps, rsvp_events, termasuk verifikasi mode guest_list/access_code.
 5. Migration 005: media_assets dan Storage policies.
 6. Migration 006: automation_jobs, notification_logs, audit_logs, idempotency_keys.
@@ -161,7 +160,7 @@ Setiap migration harus dapat diterapkan berurutan pada database kosong dan diuji
 ## 8. Keputusan domain yang telah ditetapkan
 
 1. RSVP memiliki tiga mode per undangan: public, guest_list, access_code. Mode public menerima submission tanpa daftar tamu dengan rate limit dan anti-spam; guest_list memerlukan guest/token yang valid; access_code memerlukan kode yang diverifikasi server. Simpan kode undangan dan kode akses dalam bentuk hash.
-2. Satu undangan memiliki satu acara utama dan dapat memiliki banyak sesi/jadwal melalui invitation_schedules.
+2. Satu undangan memiliki satu acara utama dan dapat memiliki banyak sesi/jadwal sebagai array terstruktur di invitation_versions.content_json; snapshot versi menjadi sumber kebenaran agar jadwal tidak tersimpan ganda.
 3. Slug boleh diganti setelah publikasi. Slug lama menjadi alias yang diarahkan ke slug terbaru. Slug aktif dan alias harus unik secara global dan tidak dilepas saat unpublish.
 4. MVP hanya mengaktifkan satu owner per workspace; UI kolaborasi belum tersedia. Tabel membership/role tetap disiapkan.
 5. Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner menggunakan soft-delete, lalu purge data operasional maksimal 30 hari. Acara yang telah lewat tidak memicu purge otomatis. Backup mengikuti retensi backup tersendiri.
