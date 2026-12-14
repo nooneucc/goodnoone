@@ -1,44 +1,45 @@
 # GOODNOONE
 
-SaaS platform for digital invitations. Current stage: application foundation only.
+SaaS platform for digital invitations. Current stage: application foundation and static-hosting migration.
 
 ## Stack
-- Next.js 16 + TypeScript
-- Supabase PostgreSQL, Auth, and Storage
-- Vercel hosting
-- Modular monolith architecture
+
+- Next.js 16 + TypeScript, exported as a static site
+- GitHub Pages for frontend hosting and GitHub Actions for build/deployment
+- Supabase PostgreSQL, Auth, and Storage for backend services
+- No VPS and no Vercel runtime dependency
 
 ## Local development
+
 Requirements: Node.js 22.x and npm.
+
 1. Install dependencies: `npm install`
 2. Copy `.env.example` to `.env.local`
-3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from Supabase project settings.
+3. Set the Supabase URL and publishable key (both are public browser configuration).
 4. Start: `npm run dev`
 
 Checks: `npm run lint`, `npm run typecheck`, and `npm run build`.
 
+## GitHub Pages
+
+The repository is a project site at `https://nooneucc.github.io/goodnoone/`.
+
+- Next.js exports to `out/` with `basePath=/goodnoone` and trailing slashes.
+- GitHub Actions builds and uploads the static artifact.
+- Pushes to `architecture/github-pages-migration` publish a test build; pushes to `main` publish the production build. Pull requests run validation/build checks only.
+- In **Settings → Pages**, the build and deployment source must be **GitHub Actions**.
+- The custom domain is intentionally deferred until the application is tested and stable.
+
 ## Security boundaries
-- Only the Supabase URL and publishable key may use the `NEXT_PUBLIC_` prefix.
-- Never expose service-role/secret keys, database passwords, or payment secrets to browser code.
-- Every business table in an exposed schema must have RLS and workspace ownership policies.
-- Public invitation routes must return an explicit safe projection, not private table rows.
+
+- Only the Supabase URL and publishable/anon key may be exposed to browser code.
+- Never expose service-role/secret keys, database passwords, or payment secrets to browser code or static artifacts.
+- Every business table in an exposed schema must have RLS and workspace authorization policies.
+- Public invitation routes read only the published snapshot projection; RSVP writes are guarded by invoker permissions and RLS.
 - Database changes must be versioned as reviewed migrations.
 
-## Current scope
-This scaffold does not implement registration, workspace bootstrap, templates, invitation editor, publishing, guests, RSVP, billing, or database migrations. Implement these as separate stages following `docs/`.
+## Current migration constraints
 
-## Supabase Auth URL configuration
+GitHub Pages serves static files only. It does not run Next.js Server Actions, Route Handlers, middleware/proxy, or server components at request time. Auth, workspace access, and invitation editing are therefore being moved to Supabase browser Auth, RLS, and narrowly scoped RPCs. Dynamic invitation IDs use a query-based static route.
 
-Before testing registration with email confirmation:
-1. In Supabase Dashboard, open **Authentication → URL Configuration**.
-2. Set **Site URL** to the canonical production URL after the production domain is chosen.
-3. Add these allowed redirect URLs:
-   - `http://localhost:3000/**`
-   - `https://*-nooneucc.vercel.app/**` for Vercel preview deployments.
-   - The exact production domain followed by `/**`.
-4. Set `NEXT_PUBLIC_SITE_URL` in Vercel Production to the exact canonical production origin. Preview builds use Vercel's deployment URL.
-5. If a custom confirmation email template constructs the confirmation URL manually, use `{{ .RedirectTo }}` where appropriate so the requested callback URL is preserved.
-
-The application uses the PKCE email-confirmation callback at `/auth/callback`. The callback exchanges the one-time code for a session and creates the user's default workspace through the RLS-protected `bootstrap_default_workspace` RPC. The browser never receives a service-role key.
-
-Preview environment variables for the identity branch are configured in Vercel using the existing Supabase project URL and publishable key. No service-role key is exposed or required by the browser.
+Public invitation rendering and RSVP require their own narrowly scoped public data contract and abuse controls before they can be enabled. Payment processing remains deferred until Midtrans onboarding is complete.

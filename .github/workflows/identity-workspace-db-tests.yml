@@ -65,19 +65,19 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/event_catalog_templates.test.sql
 
       - name: Apply invitation and publication schema
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214092500_invitations_publication.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214092603_invitations_publication.sql
 
       - name: Test invitation versions, publication, slug registry, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitations_publication.test.sql
 
       - name: Apply atomic invitation draft RPC
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_invitation_draft_rpc.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214093314_invitation_draft_rpc.sql
 
       - name: Apply starter template catalog
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214101500_starter_template_catalog.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214093826_starter_template_catalog.sql
 
       - name: Apply invitation content versioning
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214105000_invitation_versioning.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214094544_invitation_versioning.sql
 
       - name: Test atomic invitation draft creation and permissions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_draft_rpc.test.sql
@@ -89,7 +89,16 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/starter_template_catalog.test.sql
 
       - name: Apply security and FK index hardening
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214110000_security_fk_index_hardening.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214094925_security_fk_index_hardening.sql
 
       - name: Test security and FK index hardening
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/security_fk_index_hardening.test.sql
+
+      - name: Apply public invitation and RSVP migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214104831_public_invitation_rsvp.sql
+
+      - name: Apply public RSVP invoker hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214110037_public_rsvp_invoker_policy.sql
+
+      - name: Test public invitation projection and RSVP
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/public_invitation_rsvp.test.sql

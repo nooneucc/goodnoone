@@ -1,0 +1,82 @@
+name: GitHub Pages
+
+on:
+  push:
+    branches:
+      - architecture/github-pages-migration
+      - foundation/nextjs-app-scaffold
+      - main
+  pull_request:
+    branches:
+      - foundation/nextjs-app-scaffold
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check Supabase Edge Function types
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check Edge Functions
+        run: deno check --config supabase/functions/deno.json supabase/functions/save-invitation-content/index.ts
+
+      - name: Test Edge Function AJV runtime
+        run: deno test --config supabase/functions/deno.json supabase/functions/save-invitation-content/ajv_smoke_test.ts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build static site
+        run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /goodnoone
+          NEXT_PUBLIC_SUPABASE_URL: https://twpidqyvwjojvfsoxxmd.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_c63zR4gHXsvL_PJJTC24TQ_WeK7Xpdj
+
+      - name: Disable Jekyll processing for Next.js assets
+        run: touch out/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./out
+
+  deploy:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/github-pages-migration')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
