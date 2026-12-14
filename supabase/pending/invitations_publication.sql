@@ -503,7 +503,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   -- Permit only the FK's ON DELETE SET NULL cleanup for creator attribution.
   if tg_op = 'UPDATE'
@@ -521,7 +521,7 @@ begin
   raise exception 'Invitation versions are immutable; create a new version'
     using errcode = '55000';
 end;
-$;
+$$;
 
 create trigger invitation_versions_immutable
   before update or delete on public.invitation_versions
@@ -532,7 +532,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   -- Permit the FK's ON DELETE SET NULL cleanup for publisher attribution.
   if old.published_by is not null
@@ -562,7 +562,7 @@ begin
   raise exception 'Publication history is immutable except for one unpublish transition'
     using errcode = '55000';
 end;
-$;
+$$;
 
 create trigger invitation_publications_history_immutable
   before update on public.invitation_publications
@@ -617,7 +617,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_target_kind text;
 begin
@@ -635,7 +635,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 create trigger slug_alias_target_must_be_current
   before insert or update on public.slug_registry
@@ -646,7 +646,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if old.route_kind = 'alias'
     and (new.slug is distinct from old.slug or new.route_kind is distinct from old.route_kind) then
@@ -655,7 +655,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger slug_aliases_are_permanent
   before update of slug, route_kind on public.slug_registry
@@ -667,7 +667,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_workspace_id uuid;
   v_publication_status text;
@@ -708,7 +708,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 create trigger current_slug_change_preserves_aliases
   after update of slug on public.slug_registry
@@ -722,7 +722,7 @@ returns void
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_workspace_id uuid;
   v_publication_status text;
@@ -799,7 +799,7 @@ comment on function public.change_invitation_slug(uuid, text) is 'Atomically res
       and route_kind = 'current';
   end if;
 end;
-$;
+$$;
 
 revoke all on function private.validate_invitation_template_version() from public, anon, authenticated;
 revoke all on function private.create_default_invitation_settings() from public, anon, authenticated;
