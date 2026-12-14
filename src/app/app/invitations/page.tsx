@@ -36,7 +36,7 @@ function InvitationDetailContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!invitationId) { setError("ID undangan tidak ditemukan."); setLoading(false); return; }
+    if (!invitationId) return;
     let active = true;
     async function load() {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
@@ -107,6 +107,8 @@ function InvitationDetailContent() {
   }
 
   if (!invitationId) return <main className="dashboard-shell"><p className="form-message error">ID undangan tidak ditemukan.</p><Link href="/app/">Kembali ke workspace</Link></main>;
+
+  if (!invitationId) return <main className="dashboard-shell"><p className="form-message error">ID undangan tidak ditemukan.</p></main>;
 
   return <main className="dashboard-shell">
     <header className="dashboard-header"><Link className="brand" href="/">GOODNOONE<span>®</span></Link><Link className="text-button" href="/app/">Workspace</Link></header>
