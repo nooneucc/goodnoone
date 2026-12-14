@@ -52,7 +52,10 @@ begin
   select count(*) into v_count
   from public.invitation_versions
   where invitation_id = v_invitation_id and version = 1
-    and content_json = v_expected_default
+    and (content_json - 'event') = (v_expected_default - 'event')
+    and (content_json #>> '{event,startsAt}')::timestamptz = '2027-06-12 09:00:00+07'::timestamptz
+    and (content_json #>> '{event,endsAt}')::timestamptz = '2027-06-12 12:00:00+07'::timestamptz
+    and content_json #>> '{event,timezone}' = 'Asia/Jakarta'
     and created_by = auth.uid();
 
   if v_count <> 1 then
