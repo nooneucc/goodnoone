@@ -71,8 +71,14 @@ jobs:
       - name: Apply atomic invitation draft RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_invitation_draft_rpc.sql
 
+      - name: Apply invitation content versioning
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214105000_invitation_versioning.sql
+
       - name: Test atomic invitation draft creation and permissions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_draft_rpc.test.sql
+
+      - name: Test invitation content versioning and optimistic concurrency
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_versioning.test.sql
 
       - name: Apply starter template catalog
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214101500_starter_template_catalog.sql
