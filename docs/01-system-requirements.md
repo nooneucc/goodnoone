@@ -37,7 +37,7 @@ MVP dianggap memenuhi tujuan ketika:
 | Platform admin | Operasi dukungan dan moderasi melalui jalur admin terkontrol; bukan akses client umum |
 | System job | Menjalankan pekerjaan terjadwal dengan kredensial server-side terbatas |
 
-MVP dapat dimulai dengan satu owner per workspace. Skema anggota tetap disiapkan agar kolaborasi dapat ditambahkan tanpa migrasi konseptual besar.
+MVP menggunakan satu owner per workspace dan belum mengaktifkan UI kolaborasi. Skema membership dan role tetap disiapkan agar kolaborasi dapat diaktifkan kemudian.
 
 ## 4. Kebutuhan fungsional
 
@@ -65,7 +65,8 @@ MVP dapat dimulai dengan satu owner per workspace. Skema anggota tetap disiapkan
 ### Publikasi
 - FR-030: publikasi hanya dapat dilakukan oleh user berizin.
 - FR-031: publikasi memerlukan hasil validasi yang lulus dan persetujuan eksplisit.
-- FR-032: slug unik dan tidak berubah diam-diam setelah diterbitkan.
+- FR-032: slug unik; owner boleh menggantinya setelah publikasi melalui aksi eksplisit.
+- FR-036: slug lama disimpan sebagai alias dan diarahkan ke slug terbaru selama undangan aktif; alias tidak boleh dipakai undangan lain.
 - FR-033: halaman publik membaca snapshot publik yang telah dipublikasikan, bukan data privat langsung.
 - FR-034: pemilik dapat memperbarui atau menarik publikasi.
 - FR-035: perubahan draft tidak otomatis mengubah publikasi aktif sampai pemilik menerbitkan versi baru.
@@ -73,7 +74,8 @@ MVP dapat dimulai dengan satu owner per workspace. Skema anggota tetap disiapkan
 ### Tamu dan RSVP
 - FR-040: pemilik dapat membuat, mengubah, dan mengimpor daftar tamu.
 - FR-041: endpoint publik hanya menerima data RSVP yang diizinkan.
-- FR-042: RSVP divalidasi, dibatasi lajunya, dan dilindungi dari duplikasi sesuai kebijakan undangan.
+- FR-042: RSVP divalidasi, dibatasi lajunya, dan dilindungi dari duplikasi sesuai mode undangan.
+- FR-044: setiap undangan memilih satu mode RSVP: public, guest_list, atau access_code; mode guest_list memverifikasi tamu/token dan access_code memverifikasi kode akses.
 - FR-043: pemilik dapat melihat rekap RSVP; visitor tidak dapat membaca daftar tamu atau RSVP orang lain.
 
 ### Media
@@ -116,9 +118,11 @@ MVP dapat dimulai dengan satu owner per workspace. Skema anggota tetap disiapkan
 5. Status publikasi: draft, ready, published, unpublished, archived.
 6. Status acara: upcoming, ongoing, completed, cancelled; dapat dihitung dari waktu acara kecuali cancelled.
 7. Status pembayaran tidak dipakai untuk mengendalikan status publikasi secara langsung.
-8. Slug harus unik secara global pada route publik.
-9. RSVP publik tidak memberi hak membaca data tamu.
-10. Semua transisi status yang penting harus melalui service/use case tervalidasi.
+8. Slug aktif dan alias slug harus unik secara global. Penggantian slug dilakukan eksplisit; slug lama diarahkan ke slug terbaru.
+9. RSVP tidak memberi visitor hak membaca data tamu atau RSVP orang lain; mode RSVP adalah public, guest_list, atau access_code.
+10. Satu undangan mewakili satu acara utama dan dapat memiliki beberapa sesi/jadwal.
+11. Data tamu/RSVP dipertahankan selama undangan/workspace aktif. Penghapusan oleh owner memulai soft-delete dan purge data operasional maksimal 30 hari; tanggal acara tidak memicu penghapusan otomatis.
+12. Semua transisi status yang penting harus melalui service/use case tervalidasi.
 
 ## 7. Batas MVP
 
