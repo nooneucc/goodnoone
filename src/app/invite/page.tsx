@@ -41,7 +41,7 @@ function PublicInvitationContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!slug) { setError("Alamat undangan tidak lengkap."); setLoading(false); return; }
+    if (!slug) return;
     let active = true;
     async function load() {
       if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slug)) throw new Error("Alamat undangan tidak valid.");
@@ -60,7 +60,7 @@ function PublicInvitationContent() {
     return () => { active = false; };
   }, [slug, router]);
 
-  if (loading) return <main className="public-page"><p className="public-loading">Memuat undangan...</p></main>;
+  if (!slug) return <main className="public-page"><section className="public-shell public-error"><h1>Alamat undangan tidak lengkap.</h1></section></main>;\n  if (loading) return <main className="public-page"><p className="public-loading">Memuat undangan...</p></main>;
   if (error || !invitation) return <main className="public-page"><section className="public-shell public-error">
     <Link className="brand" href="/">GOODNOONE<span>®</span></Link><p className="eyebrow">UNDANGAN DIGITAL</p>
     <h1>Undangan tidak tersedia.</h1><p>{error || "Undangan tidak ditemukan."}</p>
