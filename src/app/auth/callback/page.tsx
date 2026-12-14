@@ -22,14 +22,15 @@ export default function AuthCallbackPage() {
       if (exchangeError) throw new Error("Konfirmasi gagal atau tautan sudah pernah digunakan.");
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("Sesi pengguna tidak dapat diverifikasi.");
-      const workspace = (params.get("workspace") ?? "Workspace").trim().slice(0, 120);
-      const slugValue = (params.get("slug") ?? "").toLowerCase();
+      const metadata = user.user_metadata ?? {};
+      const workspace = String(metadata.workspace_name ?? params.get("workspace") ?? "Workspace").trim().slice(0, 120);
+      const slugValue = String(metadata.workspace_slug ?? params.get("slug") ?? "").toLowerCase();
       const slug = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slugValue) ? slugValue : `workspace-${user.id.slice(0, 8)}`;
       const { error: bootstrapError } = await supabase.rpc("bootstrap_default_workspace", {
         p_name: workspace.length >= 2 ? workspace : "Workspace", p_slug: slug,
       });
       if (bootstrapError) throw new Error("Akun berhasil dikonfirmasi, tetapi workspace belum siap. Masuk untuk mencoba kembali.");
-      const displayName = (params.get("name") ?? "").trim().slice(0, 120);
+      const displayName = String(metadata.full_name ?? params.get("name") ?? "").trim().slice(0, 120);
       if (displayName.length >= 2) {
         const { error: profileError } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
         if (profileError) throw new Error("Akun dan workspace sudah aktif, tetapi nama profil belum tersimpan.");
