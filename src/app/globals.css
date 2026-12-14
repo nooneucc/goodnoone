@@ -63,3 +63,30 @@ a { color: inherit; }
   .landing-hero { padding: 110px 0 100px; }
   .workspace-panel { padding: 22px 18px; }
 }
+
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 52px 0 18px; }
+.section-heading .eyebrow { margin-bottom: 10px; }
+.section-heading h2 { margin: 0; font-size: 27px; letter-spacing: -.05em; }
+.invitation-section { padding-bottom: 60px; }
+.invitation-list { border-top: 1px solid var(--line); }
+.invitation-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 2px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.invitation-row > span:first-child { display: grid; gap: 6px; }
+.invitation-row strong { font-size: 14px; }
+.invitation-row small, .invitation-status { color: var(--muted); font-size: 11px; }
+.invitation-status { padding: 6px 9px; border: 1px solid var(--line); border-radius: 2px; text-transform: uppercase; }
+.empty-state { padding: 25px 0; color: var(--muted); font-size: 13px; }
+.empty-state a { color: var(--foreground); font-weight: 700; }
+.compact-intro { padding: 76px 0 34px; }
+.form-panel { max-width: 720px; }
+.invitation-form { display: flex; flex-direction: column; }
+.invitation-form label { margin: 16px 0 8px; font-size: 12px; font-weight: 700; }
+.invitation-form input, .invitation-form select { width: 100%; min-height: 47px; padding: 0 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--foreground); font: inherit; font-size: 13px; }
+.invitation-form input:focus, .invitation-form select:focus { outline: 2px solid #7b938b; outline-offset: 1px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.form-grid > div { display: flex; flex-direction: column; }
+.invitation-form .primary-button { width: 100%; }
+@media (max-width: 560px) {
+  .section-heading { align-items: start; flex-direction: column; }
+  .section-heading .primary-link { width: 100%; justify-content: space-between; }
+  .form-grid { grid-template-columns: 1fr; gap: 0; }
+}

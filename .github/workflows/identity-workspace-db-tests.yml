@@ -6,6 +6,7 @@ on:
       - foundation/identity-workspace-migration
       - foundation/event-catalog-templates
       - foundation/invitations-publication
+      - feature/invitation-draft-api
   pull_request:
     branches:
       - main
@@ -65,3 +66,9 @@ jobs:
 
       - name: Test invitation versions, publication, slug registry, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitations_publication.test.sql
+
+      - name: Apply atomic invitation draft RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_invitation_draft_rpc.sql
+
+      - name: Test atomic invitation draft creation and permissions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/invitation_draft_rpc.test.sql
