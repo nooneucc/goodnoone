@@ -1,0 +1,53 @@
+name: Identity and Workspace SQL Tests
+
+on:
+  push:
+    branches:
+      - foundation/identity-workspace-migration
+  pull_request:
+    branches:
+      - main
+      - foundation/nextjs-app-scaffold
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-migration-and-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goodnoone_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d goodnoone_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: goodnoone_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Prepare isolated Auth compatibility layer
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
+
+      - name: Apply migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214000000_identity_workspace.sql
+
+      - name: Test bootstrap, ownership constraints, and RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/identity_workspace.test.sql
