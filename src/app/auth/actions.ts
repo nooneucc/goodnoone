@@ -54,37 +54,60 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Format email tidak valid." };
   if (password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
 
-  let shouldRedirect = false;
+  let supabase;
   try {
-    const supabase = await createClient();
-    const origin = await callbackOrigin();
-    const slug = workspaceSlug(workspaceName);
-    const callback = new URL("/auth/callback", origin);
-    callback.searchParams.set("workspace", workspaceName);
-    callback.searchParams.set("slug", slug);
-    callback.searchParams.set("name", fullName);
+    supabase = await createClient();
+  } catch (error) {
+    console.error("[auth:signup] Supabase client initialization failed", error);
+    return { error: "Koneksi Supabase belum siap. Periksa URL dan publishable key pada konfigurasi aplikasi." };
+  }
 
-    const { data, error } = await supabase.auth.signUp({
+  let origin: string;
+  try {
+    origin = await callbackOrigin();
+  } catch (error) {
+    console.error("[auth:signup] callback URL resolution failed", error);
+    return { error: "Alamat callback pendaftaran belum dapat ditentukan. Periksa URL aplikasi di konfigurasi deployment." };
+  }
+
+  const slug = workspaceSlug(workspaceName);
+  const callback = new URL("/auth/callback", origin);
+  callback.searchParams.set("workspace", workspaceName);
+  callback.searchParams.set("slug", slug);
+  callback.searchParams.set("name", fullName);
+
+  let data;
+  let authError;
+  try {
+    const result = await supabase.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: callback.toString() },
     });
-
-    if (error) return { error: error.message };
-    if (!data.user) return { error: "Pendaftaran belum dapat diproses. Coba lagi." };
-
-    if (data.session) {
-      await bootstrapDefaultWorkspace(supabase, data.user.id, workspaceName, slug, fullName);
-      shouldRedirect = true;
-    } else {
-      return { message: "Akun berhasil didaftarkan. Periksa email untuk mengonfirmasi akun sebelum masuk." };
-    }
-  } catch {
-    return { error: "Pendaftaran gagal diselesaikan. Periksa konfigurasi Supabase Auth dan coba lagi." };
+    data = result.data;
+    authError = result.error;
+  } catch (error) {
+    console.error("[auth:signup] Supabase Auth request failed", error);
+    return { error: "Tidak dapat menghubungi layanan pendaftaran Supabase. Coba lagi beberapa saat." };
   }
 
-  if (shouldRedirect) redirect("/app");
-  return { error: "Pendaftaran belum dapat diselesaikan. Silakan masuk kembali." };
+  if (authError) return { error: authError.message };
+  if (!data.user) return { error: "Supabase tidak mengembalikan data akun. Coba lagi." };
+
+  if (!data.session) {
+    return { message: "Akun berhasil didaftarkan. Periksa email untuk mengonfirmasi akun sebelum masuk." };
+  }
+
+  try {
+    await bootstrapDefaultWorkspace(supabase, data.user.id, workspaceName, slug, fullName);
+  } catch (error) {
+    console.error("[auth:signup] account created but workspace bootstrap failed", error);
+    return {
+      error: "Akun berhasil dibuat, tetapi workspace belum siap. Silakan masuk; sistem akan mencoba menyiapkannya kembali.",
+    };
+  }
+
+  redirect("/app");
 }
 
 export async function signIn(_previous: AuthState, formData: FormData): Promise<AuthState> {
