@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";\nimport { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Workspace = { id: string; name: string; slug: string };
 type Invitation = { id: string; title: string; publication_status: string; event_starts_at: string | null; created_at: string };
 
 export default function WorkspacePage() {
-  const router = useRouter();\n  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [displayName, setDisplayName] = useState("");
@@ -19,10 +21,11 @@ export default function WorkspacePage() {
     async function load() {
       const supabase = createClient();
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`); return; }
-      let { data: currentWorkspace, error: workspaceError } = await supabase.from("workspaces")
-        .select("id, name, slug").eq("owner_user_id", user.id).eq("is_default", true).maybeSingle();
-      if (workspaceError) throw workspaceError;
+      if (authError || !user) { router.replace("/login/"); return; }
+      const workspaceResult = await supabase.from("workspaces").select("id, name, slug")
+        .eq("owner_user_id", user.id).eq("is_default", true).maybeSingle();
+      if (workspaceResult.error) throw workspaceResult.error;
+      let currentWorkspace = workspaceResult.data;
       if (!currentWorkspace) {
         const { error: bootstrapError } = await supabase.rpc("bootstrap_default_workspace", {
           p_name: "Workspace", p_slug: `workspace-${user.id.slice(0, 8)}`,
@@ -50,12 +53,12 @@ export default function WorkspacePage() {
     }
     load().catch((cause) => { if (active) { setError(cause instanceof Error ? cause.message : "Workspace gagal dimuat."); setLoading(false); } });
     return () => { active = false; };
-  }, []);
+  }, [router]);
 
   async function logout() {
     const { error: signOutError } = await createClient().auth.signOut();
     if (signOutError) { setError("Logout belum berhasil. Coba lagi."); return; }
-    window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`);
+    router.replace("/login/");
   }
 
   return <main className="dashboard-shell">
