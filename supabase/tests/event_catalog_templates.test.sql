@@ -132,22 +132,22 @@ $$;
 reset role;
 
 -- Anonymous clients receive no table privileges.
-do $$
+set role anon;
+do $
 declare
   rejected boolean := false;
 begin
   begin
-    execute 'set local role anon';
     perform count(*) from public.event_types;
   exception when insufficient_privilege then
     rejected := true;
   end;
 
-  execute 'reset role';
   if not rejected then
     raise exception 'Anonymous role unexpectedly accessed event catalog';
   end if;
 end
-$$;
+$;
+reset role;
 
 select 'event_catalog_templates tests passed' as result;
