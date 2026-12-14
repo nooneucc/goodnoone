@@ -54,6 +54,25 @@ begin
     raise exception 'Default invitation settings were not created';
   end if;
 
+  -- Access-code hashes are intentionally not readable or writable by browser roles.
+  begin
+    perform rsvp_access_code_hash
+    from public.invitation_settings
+    where invitation_id = v_invitation_id;
+    raise exception 'Authenticated user unexpectedly read the RSVP access-code hash';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    update public.invitation_settings
+    set rsvp_access_code_hash = 'plaintext-must-not-be-stored'
+    where invitation_id = v_invitation_id;
+    raise exception 'Authenticated user unexpectedly wrote the RSVP access-code hash';
+  exception when insufficient_privilege then
+    null;
+  end;
+
   insert into public.invitation_versions (
     invitation_id, version, content_json, change_summary, created_by
   ) values (
