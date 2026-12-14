@@ -70,13 +70,58 @@ create policy profiles_insert_self on public.profiles
 create policy profiles_update_self on public.profiles
   for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
+-- Private SECURITY DEFINER helpers avoid recursive RLS policy evaluation.
+-- They use a fixed search_path, fully qualified relations, no dynamic SQL,
+-- and are executable only by authenticated users.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_workspace_member(p_workspace_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.workspace_members wm
+    where wm.workspace_id = p_workspace_id
+      and wm.user_id = auth.uid()
+  );
+$$;
+
+create or replace function private.can_manage_workspace_members(p_workspace_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.workspaces w
+    where w.id = p_workspace_id
+      and w.owner_user_id = auth.uid()
+  ) or exists (
+    select 1
+    from public.workspace_members wm
+    where wm.workspace_id = p_workspace_id
+      and wm.user_id = auth.uid()
+      and wm.role = 'admin'
+  );
+$$;
+
+revoke all on function private.is_workspace_member(uuid) from public, anon;
+revoke all on function private.can_manage_workspace_members(uuid) from public, anon;
+grant execute on function private.is_workspace_member(uuid) to authenticated;
+grant execute on function private.can_manage_workspace_members(uuid) to authenticated;
+
 create policy workspaces_select_member_or_owner on public.workspaces
   for select to authenticated using (
     owner_user_id = (select auth.uid())
-    or exists (
-      select 1 from public.workspace_members wm
-      where wm.workspace_id = workspaces.id and wm.user_id = (select auth.uid())
-    )
+    or (select private.is_workspace_member(id))
   );
 
 create policy workspaces_insert_self_owned on public.workspaces
@@ -98,17 +143,8 @@ create policy workspace_members_select_self on public.workspace_members
   for select to authenticated using (user_id = (select auth.uid()));
 
 create policy workspace_members_insert_owner_or_admin on public.workspace_members
-  for insert to authenticated with check (
-    exists (
-      select 1 from public.workspaces w
-      where w.id = workspace_members.workspace_id and w.owner_user_id = (select auth.uid())
-    )
-    or exists (
-      select 1 from public.workspace_members actor
-      where actor.workspace_id = workspace_members.workspace_id
-        and actor.user_id = (select auth.uid()) and actor.role = 'admin'
-    )
-  );
+  for insert to authenticated
+  with check ((select private.can_manage_workspace_members(workspace_id)));
 
 -- Membership role changes and removals are intentionally not exposed directly in this
 -- foundation migration. Add narrowly scoped, audited operations after the admin
