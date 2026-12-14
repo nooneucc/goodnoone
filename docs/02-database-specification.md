@@ -25,7 +25,7 @@
 |---|---|---|
 | profiles | id PK/FK auth.users, display_name, avatar_path, created_at, updated_at | Satu profile per auth user; bootstrap idempotent |
 | workspaces | id, name, slug, owner_user_id, is_default, deleted_at, purge_after, created_at, updated_at | slug unik; owner_user_id FK auth.users; soft-delete; satu default workspace per owner |
-| workspace_members | workspace_id, user_id, role, created_at | PK(workspace_id,user_id); role admin/editor/viewer; owner ditentukan oleh workspaces.owner_user_id, bukan role duplikat |
+| workspace_members | workspace_id, user_id, role, created_at | PK(workspace_id,user_id); role admin/editor/viewer; owner ditentukan oleh workspaces.owner_user_id, bukan role duplikat; bootstrap memberi owner role editor |
 | workspace_invitations | id, workspace_id, email, role, token_hash, expires_at, accepted_at, created_by | Token hanya hash; role admin/editor/viewer; owner berpindah melalui transfer ownership |
 
 Aturan owner: workspaces.owner_user_id adalah sumber kebenaran. FK komposit DEFERRABLE dari (workspaces.id, owner_user_id) ke (workspace_members.workspace_id, user_id) memastikan owner selalu menjadi anggota dan tidak dapat dihapus sebelum transfer. Karena hanya ada satu owner_user_id per workspace, tepat satu owner dijamin tanpa partial unique index pada role. Transfer dilakukan dalam satu transaksi ke anggota yang sudah ada; owner lama tetap menjadi anggota sampai peran/keanggotaannya diubah.
