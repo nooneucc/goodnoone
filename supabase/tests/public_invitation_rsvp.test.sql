@@ -68,7 +68,7 @@ begin
   from public.published_invitations
   where slug = 'rsvp-test-invitation'
     and route_kind = 'current'
-    and content_json #>> '{hero,title}' <> 'Draft after publish';
+    and content_json #>> '{hero,title}' is distinct from 'Draft after publish';
 
   if v_count <> 1 then
     raise exception 'Published projection did not preserve the immutable published version';
