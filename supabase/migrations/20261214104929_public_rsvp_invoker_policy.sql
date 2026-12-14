@@ -91,7 +91,7 @@ grant select (invitation_id, rsvp_enabled, rsvp_mode, public_fields_json)
 revoke all on public.invitation_rsvps from public, anon, authenticated;
 grant select on public.invitation_rsvps to authenticated;
 grant insert (
-  public_slug, invitation_id, guest_name, guest_email, attendance, guest_count, message
+  id, public_slug, invitation_id, guest_name, guest_email, attendance, guest_count, message
 ) on public.invitation_rsvps to anon, authenticated;
 grant all on public.invitation_rsvps to service_role;
 
@@ -134,7 +134,7 @@ declare
   v_invitation_id uuid;
   v_rsvp_enabled boolean;
   v_rsvp_mode text;
-  v_rsvp_id uuid;
+  v_rsvp_id uuid := pg_catalog.gen_random_uuid();
   v_guest_email text := lower(btrim(p_guest_email));
   v_guest_name text := btrim(p_guest_name);
   v_message text := nullif(btrim(p_message), '');
@@ -180,10 +180,10 @@ begin
   end if;
 
   insert into public.invitation_rsvps (
-    public_slug, invitation_id, guest_name, guest_email, attendance, guest_count, message
+    id, public_slug, invitation_id, guest_name, guest_email, attendance, guest_count, message
   ) values (
-    p_slug, v_invitation_id, v_guest_name, v_guest_email, p_attendance, p_guest_count::smallint, v_message
-  ) returning id into v_rsvp_id;
+    v_rsvp_id, p_slug, v_invitation_id, v_guest_name, v_guest_email, p_attendance, p_guest_count::smallint, v_message
+  );
 
   return v_rsvp_id;
 exception
