@@ -148,7 +148,7 @@ begin
     where w.owner_user_id = v_user_id and w.is_default = true;
   else
     insert into public.workspace_members (workspace_id, user_id, role)
-    values (v_workspace_id, v_user_id, 'admin');
+    values (v_workspace_id, v_user_id, 'editor');
   end if;
 
   return v_workspace_id;
