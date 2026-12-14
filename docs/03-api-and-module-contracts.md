@@ -155,6 +155,8 @@ Server memeriksa membership, permission, status, hasil validasi, slug, dan versi
 | POST | /api/v1/invitations/:invitationId/guests | Editor+ | Tambah tamu |
 | PATCH | /api/v1/guests/:guestId | Editor+ | Ubah tamu |
 | DELETE | /api/v1/guests/:guestId | Editor+ | Hapus/tandai nonaktif |
+| DELETE | /api/v1/invitations/:invitationId | Owner | Mulai soft-delete undangan dan jadwalkan purge |
+| DELETE | /api/v1/workspaces/:workspaceId | Owner | Mulai soft-delete workspace dan seluruh resource turunannya |
 | POST | /api/v1/public/invitations/:slug/rsvps | Public, rate-limited | Submit RSVP |
 | GET | /api/v1/invitations/:invitationId/rsvps | Member | Rekap RSVP privat |
 | PATCH | /api/v1/invitations/:invitationId/rsvps/:rsvpId | Member | Koreksi RSVP sesuai policy |
@@ -221,7 +223,7 @@ Webhook harus memverifikasi signature/status ke provider sesuai dokumentasi resm
 
 ## 7. Retensi dan penghapusan
 
-Penghapusan undangan/workspace oleh owner memulai soft-delete. Data tamu dan RSVP tidak dapat diakses publik/owner setelah masuk status penghapusan; purge data operasional ditargetkan selesai maksimal 30 hari. Penghapusan tidak dipicu otomatis oleh tanggal acara. Backup mengikuti siklus retensi platform dan tidak dijanjikan terhapus seketika.
+Penghapusan undangan/workspace oleh owner memulai soft-delete dengan deleted_at dan purge_after. Data tamu dan RSVP tidak dapat diakses publik maupun owner setelah masuk status penghapusan; job terjadwal menghapus data operasional maksimal 30 hari sejak permintaan. Penghapusan tidak dipicu otomatis oleh tanggal acara. Backup mengikuti siklus retensi platform dan tidak dijanjikan terhapus seketika.
 
 ## 8. Keamanan API
 
