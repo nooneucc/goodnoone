@@ -148,8 +148,8 @@ Untuk UPDATE policies, sertakan USING dan WITH CHECK yang tepat. Pastikan SELECT
 
 1. Migration 001: extension/utility yang diperlukan, enums/checks, profiles, workspaces, workspace_members.
 2. Migration 002: event_types, templates, template_versions.
-3. Migration 003: invitations, invitation_versions, invitation_publications, invitation_settings.
-4. Migration 004: guests, rsvps, rsvp_events.
+3. Migration 003: invitations, invitation_versions, invitation_publications, invitation_slug_aliases, invitation_schedules, invitation_settings.
+4. Migration 004: guests, rsvps, rsvp_events, termasuk verifikasi mode guest_list/access_code.
 5. Migration 005: media_assets dan Storage policies.
 6. Migration 006: automation_jobs, notification_logs, audit_logs, idempotency_keys.
 7. Migration 007: billing foundation, hanya setelah domain komersial disetujui.
