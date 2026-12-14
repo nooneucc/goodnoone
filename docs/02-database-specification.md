@@ -34,11 +34,11 @@ Aturan owner: workspaces.owner_user_id adalah sumber kebenaran. FK komposit DEFE
 
 | Tabel | Kolom penting | Aturan |
 |---|---|---|
-| event_types | id, code, name, description, is_active, sort_order | code unik; contoh wedding, birthday, graduation, corporate, other |
-| templates | id, event_type_id, code, name, description, status, thumbnail_asset_id, created_by | code unik; status draft/active/archived |
-| template_versions | id, template_id, version, schema_json, default_data_json, theme_json, validation_json, created_at, created_by | UNIQUE(template_id,version); immutable setelah publish |
+| event_types | id, code, name, description, is_active, sort_order | code unik; kategori aktif dapat dibaca user terautentikasi; katalog dikelola server-side |
+| templates | id, event_type_id, code, name, description, status, current_version_id, created_by | code unik; status draft/active/archived; template active wajib menunjuk versi terbit |
+| template_versions | id, template_id, version, schema_json, default_data_json, theme_json, validation_json, published_at, created_at, created_by | UNIQUE(template_id,version); JSON harus object; versi terbit immutable |
 
-Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, required, opsi, dan aturan upload. Template version aktif tidak diedit in-place; perubahan membuat versi baru.
+Schema JSON harus mendefinisikan section, field key, tipe data, batas panjang, required, opsi, dan aturan upload. `templates.current_version_id` memakai FK komposit ke versi milik template yang sama. Template berstatus active wajib menunjuk versi yang memiliki `published_at`. Versi yang telah diterbitkan tidak dapat diubah atau dihapus; perubahan membuat versi baru. Thumbnail ditambahkan setelah migration media/storage tersedia.
 
 ### undangan dan publikasi
 
@@ -129,7 +129,7 @@ Slug aktif dan alias lama direservasi oleh primary key global slug_registry.slug
 - profiles: user membaca/mengubah profile sendiri; akses admin terpisah.
 - workspaces: anggota dapat membaca; hanya owner/admin dapat mengubah sesuai kebijakan.
 - workspace_members: policy dasar migration 001 hanya mengizinkan user membaca baris membership miliknya sendiri untuk menghindari RLS rekursif. Daftar anggota, perubahan role, dan penghapusan membership belum diekspos melalui akses tabel langsung; operasi tersebut memerlukan jalur server/RPC terotorisasi yang akan dirancang dan diuji terpisah. Insert anggota dibatasi untuk owner/admin. FK owner mencegah penghapusan owner sebelum transfer.
-- templates/event_types: read-only untuk user; mutasi hanya jalur admin server.
+- templates/event_types: read-only untuk user terautentikasi; hanya event type aktif, template active, dan template version published yang terlihat. Mutasi hanya melalui jalur admin/server dengan service role.
 - invitations, versions, settings, slug aliases, guests, rsvps, media: akses berdasarkan keanggotaan workspace dan permission.
 - automation_jobs, notification_logs, audit_logs: tidak dapat diakses publik; operasi melalui server-side.
 - billing tables: akses terbatas pada workspace terkait; perubahan status pembayaran hanya server-side.
@@ -149,7 +149,7 @@ Untuk UPDATE policies, sertakan USING dan WITH CHECK yang tepat. Pastikan SELECT
 ## 7. Strategi migration
 
 1. Migration 001: profiles, workspaces, workspace_members, RLS, bootstrap default workspace, transfer ownership, dan deferred FK penjamin owner.
-2. Migration 002: event_types, templates, template_versions.
+2. Migration 002: event_types, templates, template_versions, RLS read-only, dan aturan immutable setelah publish.
 3. Migration 003: invitations, invitation_versions, invitation_publications, slug_registry, invitation_settings.
 4. Migration 004: guests, rsvps, rsvp_events, termasuk verifikasi mode guest_list/access_code.
 5. Migration 005: media_assets dan Storage policies.
