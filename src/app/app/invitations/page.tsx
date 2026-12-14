@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { InvitationContentEditor, type InvitationContent } from "@/components/invitation-content-editor";
 
@@ -9,16 +10,14 @@ type Invitation = { id: string; workspace_id: string; title: string; publication
   event_starts_at: string | null; event_ends_at: string | null; timezone: string; current_version_id: string | null; };
 type Version = { id: string; version: number; content_json: InvitationContent; change_summary: string | null; created_at: string };
 
-function subscribeToLocation(callback: () => void) {
-  window.addEventListener("popstate", callback);
-  return () => window.removeEventListener("popstate", callback);
-}
-function getSearchSnapshot() { return window.location.search; }
-function getServerSearchSnapshot() { return ""; }
-
 export default function InvitationDetailPage() {
-  const search = useSyncExternalStore(subscribeToLocation, getSearchSnapshot, getServerSearchSnapshot);
-  const invitationId = new URLSearchParams(search).get("id") ?? "";
+  return <Suspense fallback={<main className="dashboard-shell"><p>Memuat undangan...</p></main>}><InvitationDetailContent /></Suspense>;
+}
+
+function InvitationDetailContent() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const invitationId = params.get("id") ?? "";
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [currentVersion, setCurrentVersion] = useState<Version | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -27,6 +26,7 @@ export default function InvitationDetailPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!invitationId) { setLoading(false); setError("ID undangan tidak ditemukan."); return; }
     let active = true;
     async function load() {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
@@ -34,7 +34,7 @@ export default function InvitationDetailPage() {
       }
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login/`); return; }
+      if (!user) { router.replace("/login/"); return; }
       const { data: item, error: invitationError } = await supabase.from("invitations")
         .select("id, workspace_id, title, publication_status, event_status, event_starts_at, event_ends_at, timezone, current_version_id, template_version_id")
         .eq("id", invitationId).is("deleted_at", null).maybeSingle();
@@ -55,7 +55,7 @@ export default function InvitationDetailPage() {
     }
     load().catch((cause) => { if (active) { setError(cause instanceof Error ? cause.message : "Undangan gagal dimuat."); setLoading(false); } });
     return () => { active = false; };
-  }, [invitationId]);
+  }, [invitationId, router]);
 
   return <main className="dashboard-shell">
     <header className="dashboard-header"><Link className="brand" href="/">GOODNOONE<span>®</span></Link><Link className="text-button" href="/app/">Workspace</Link></header>
