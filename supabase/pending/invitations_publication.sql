@@ -36,7 +36,12 @@ create table public.invitations (
   ),
   constraint invitations_soft_delete_consistency check (
     (deleted_at is null and purge_after is null)
-    or (deleted_at is not null and purge_after is not null and purge_after >= deleted_at)
+    or (
+      deleted_at is not null
+      and purge_after is not null
+      and purge_after >= deleted_at
+      and purge_after <= deleted_at + interval '30 days'
+    )
   ),
   constraint invitations_template_event_type_fk
     foreign key (template_id, event_type_id)
@@ -179,9 +184,12 @@ grant select, insert on public.invitation_publications to authenticated;
 grant update (is_current, unpublished_at) on public.invitation_publications to authenticated;
 grant select, insert on public.slug_registry to authenticated;
 grant update (route_kind, redirect_to) on public.slug_registry to authenticated;
-grant select, insert on public.invitation_settings to authenticated;
-grant update (rsvp_enabled, rsvp_mode, rsvp_access_code_hash,
-  public_fields_json, settings_json, updated_at) on public.invitation_settings to authenticated;
+grant select (invitation_id, rsvp_enabled, rsvp_mode, public_fields_json, settings_json, updated_at)
+  on public.invitation_settings to authenticated;
+grant insert (invitation_id, rsvp_enabled, rsvp_mode, public_fields_json, settings_json, updated_at)
+  on public.invitation_settings to authenticated;
+grant update (rsvp_enabled, rsvp_mode, public_fields_json, settings_json, updated_at)
+  on public.invitation_settings to authenticated;
 
 grant all on public.invitations, public.invitation_versions,
   public.invitation_publications, public.slug_registry, public.invitation_settings
@@ -200,6 +208,7 @@ create policy invitations_insert_workspace_editor on public.invitations
   for insert to authenticated with check (
     publication_status = 'draft'
     and current_version_id is null
+    and created_by = (select auth.uid())
     and exists (
       select 1 from public.workspace_members wm
       where wm.workspace_id = invitations.workspace_id
@@ -240,7 +249,8 @@ create policy invitation_versions_select_workspace_member on public.invitation_v
 
 create policy invitation_versions_insert_workspace_editor on public.invitation_versions
   for insert to authenticated with check (
-    exists (
+    created_by = (select auth.uid())
+    and exists (
       select 1
       from public.invitations i
       join public.workspace_members wm on wm.workspace_id = i.workspace_id
@@ -264,6 +274,7 @@ create policy invitation_publications_select_workspace_member on public.invitati
 create policy invitation_publications_insert_workspace_editor on public.invitation_publications
   for insert to authenticated with check (
     is_current and unpublished_at is null
+    and published_by = (select auth.uid())
     and exists (
       select 1
       from public.invitations i
@@ -312,7 +323,8 @@ create policy slug_registry_select_workspace_member on public.slug_registry
 
 create policy slug_registry_insert_workspace_editor on public.slug_registry
   for insert to authenticated with check (
-    exists (
+    created_by = (select auth.uid())
+    and exists (
       select 1
       from public.invitations i
       join public.workspace_members wm on wm.workspace_id = i.workspace_id
