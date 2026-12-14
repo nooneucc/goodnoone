@@ -465,7 +465,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if tg_op = 'DELETE' then
     if old.published_at is not null then
@@ -496,7 +496,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 create or replace function private.prevent_invitation_version_mutation()
 returns trigger
